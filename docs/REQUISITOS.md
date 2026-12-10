@@ -39,28 +39,31 @@ Um link único (para o Instagram) onde a cliente vê os procedimentos de cílios
 ## 5. Requisitos não funcionais
 - Foco em **celular** (vem do Instagram), carregamento rápido, sem instalar nada.
 - **Custo zero** e sem mensalidade.
-- LGPD básica: só coleta nome/WhatsApp; dados das clientes legíveis **somente pela Ana** (regras do Firestore); a agenda pública expõe apenas "bloco ocupado", sem nome.
+- LGPD básica: só coleta nome/WhatsApp; dados das clientes legíveis **somente pela Ana** (regras RLS do Supabase); a agenda pública expõe apenas "bloco ocupado", sem nome.
 - Manutenção simples: sem servidor próprio.
 
 ## 6. Arquitetura escolhida
-Site **estático** (HTML/CSS/JS puro, sem build) + **Firebase** (Google) como banco e login.
-- Hospedagem: Firebase Hosting (ou GitHub Pages / Cloudflare Pages).
-- Banco: Cloud Firestore. Login: Firebase Authentication (e-mail/senha).
-- Fotos: reduzidas no navegador (~700 px) e guardadas no próprio Firestore → **não precisa do Firebase Storage** (que exige plano pago).
+Site **estático** (HTML/CSS/JS puro, sem build).
+- **GitHub:** guarda o código e o histórico de versões.
+- **Vercel (plano Hobby):** hospeda o site e publica sozinha a cada versão enviada ao GitHub.
+- **Supabase (plano Free):** banco PostgreSQL e login da Ana.
+  - Regras de acesso (RLS): clientes só leem serviços e configuração; dados das clientes só a Ana vê.
+  - Uma trava no banco impede dois agendamentos sobrepostos.
+  - A função de agendar recalcula duração e valor no servidor.
+- **Fotos:** reduzidas no navegador (~700 px) e salvas junto do serviço. Não precisa configurar armazenamento separado.
 
-## 7. Onde hospedar sem mensalidade
-| Opção | Custo | Prós | Contras |
-|---|---|---|---|
-| **Firebase (Spark) — recomendado** | R$ 0, sem cartão | Hosting + banco + login no mesmo lugar, HTTPS, domínio `*.web.app` | Conta Google |
-| GitHub Pages | R$ 0 | Muito simples para o site | Precisa do Firebase mesmo assim para o banco |
-| Cloudflare Pages | R$ 0 | Rápido, domínio `*.pages.dev` | Idem |
-| Supabase | R$ 0 | Banco SQL | Projeto pausa após 1 semana sem uso no plano grátis |
+## 7. Custos e limites
+| Serviço | Custo | Limite gratuito relevante |
+|---|---|---|
+| GitHub | R$ 0 | repositórios privados ilimitados |
+| Vercel Hobby | R$ 0 | uso pessoal/pequeno; 100 GB de tráfego/mês |
+| Supabase Free | R$ 0 | 500 MB de banco, 5 GB de tráfego/mês; **pausa após 7 dias sem uso** (mitigado por rotina automática no GitHub) |
 
-**Limites gratuitos do Firebase (Spark):** ~50 mil leituras e 20 mil gravações por dia, 1 GiB de banco, 10 GB de hospedagem. Uma agenda de salão usa uma fração mínima disso — na prática nunca será cobrado, e o plano Spark **não cobra nada** (apenas para de funcionar se estourar, nunca gera fatura).
-Único custo opcional: domínio próprio (ex.: `.com.br`, ~R$ 40/ano). O `*.web.app` é grátis.
+Uma agenda de salão usa uma fração mínima disso. Único custo opcional: domínio próprio (~R$ 40/ano).
+Observação: o plano Hobby da Vercel é voltado a uso não comercial. Para um site pequeno costuma ser tolerado. Se a Vercel exigir, as alternativas grátis são Netlify ou Cloudflare Pages, sem mudar nada no código.
 
 ## 8. Riscos / limitações conhecidas
-- Qualquer pessoa técnica poderia criar "blocos ocupados" falsos (vandalismo). Risco baixo para um salão; se acontecer, a Ana remove/ajusta e podemos adicionar proteção (Firebase App Check / Cloud Function).
+- Qualquer pessoa técnica poderia criar agendamentos falsos em massa (vandalismo). O risco é baixo para um salão. Se acontecer, a Ana cancela no painel, e dá para adicionar limite por telefone ou captcha.
 - Sem lembrete automático por WhatsApp/SMS (exigiria serviço pago). Solução atual: botão que abre o WhatsApp já com a mensagem pronta.
 - Sem pagamento online / sinal (pode virar fase 2 com Pix manual exibido na confirmação).
 

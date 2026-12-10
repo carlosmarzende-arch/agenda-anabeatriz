@@ -12,7 +12,9 @@ const somaDias = (iso, n) => { const [y, m, d] = iso.split("-").map(Number); ret
 const soNum = (t) => t.replace(/\D/g, "");
 
 /* ------------------------------ Login ------------------------------ */
-function telaLogin(erro = "") {
+let avisoLogin = "";
+function telaLogin(erro = avisoLogin) {
+  avisoLogin = "";
   $("#app").innerHTML = `
     <div class="box" style="margin-top:28px">
       <h3>Entrar</h3>
@@ -121,7 +123,7 @@ function dialogoManual(ini, fim) {
     const inicio = hhmmToMin($("#mi").value || "00:00"), dur = arred(esc_.reduce((a, s) => a + Number(s.duracao), 0));
     if (!esc_.length || !$("#mn").value.trim()) return ($("#me").textContent = "Escolha o serviço e informe o nome.");
     try {
-      await store.agendar({ data: S.data, inicio, fim: inicio + dur, duracao: dur, servicos: esc_.map((s) => s.nome),
+      await store.agendar({ data: S.data, inicio, fim: inicio + dur, duracao: dur, servicos: esc_.map((s) => s.nome), servicoIds: esc_.map((s) => s.id),
         total: Number($("#mv").value || 0), nome: $("#mn").value.trim(), fone: $("#mf").value.trim() || "0000000000", obs: "", origem: "manual" });
       f.remove(); abaAgenda();
     } catch (e) { $("#me").textContent = e.message === "ocupado" ? "Esse intervalo já está ocupado (a duração não cabe)." : "Erro ao salvar."; }
@@ -231,4 +233,16 @@ function abaHorarios() {
 const linhaFaixa = ([a, b]) => `<div class="faixa"><input type="time" value="${a}"><span>até</span><input type="time" value="${b}"><button class="btn perigo peq" title="remover">✕</button></div>`;
 
 /* ------------------------------ Início ------------------------------ */
-store.onAuth((user) => user ? iniciar().catch((e) => { console.error(e); $("#app").innerHTML = `<div class="vazio">Sem permissão ou erro de conexão. Confira se este e-mail é o administrador nas regras do Firestore.</div>`; }) : telaLogin());
+store.onAuth(async (user) => {
+  if (!user) return telaLogin();
+  try {
+    if (!(await store.souAdmin())) {
+      avisoLogin = "Este e-mail não é o administrador. Confira o e-mail em supabase/schema.sql.";
+      return store.logout();
+    }
+    await iniciar();
+  } catch (e) {
+    console.error(e);
+    $("#app").innerHTML = `<div class="vazio">Erro de conexão com o banco. Atualize a página.</div>`;
+  }
+});

@@ -1,7 +1,7 @@
-// Camada de dados: Firebase (produção) ou localStorage (demonstração).
-import { firebaseConfig, PADRAO, SERVICOS_EXEMPLO } from "./config.js";
+// Camada de dados: Supabase (produção) ou localStorage (demonstração).
+import { supabaseConfig, PADRAO, SERVICOS_EXEMPLO } from "./config.js";
 
-export const DEMO = !firebaseConfig;
+export const DEMO = !supabaseConfig?.url || !supabaseConfig?.chave;
 const UNIDADE = 15; // minutos — menor bloco de agenda
 
 export const hhmmToMin = (s) => { const [h, m] = s.split(":").map(Number); return h * 60 + m; };
@@ -51,95 +51,74 @@ const demo = {
     L.set("servicos", all);
   },
   async deleteServico(id) { L.set("servicos", L.get("servicos", []).filter((s) => s.id !== id)); },
-  async ocupados(data) { return L.get("blocos", {})[data] || []; },
+  async ocupados(data) {
+    return L.get("ags", []).filter((a) => a.data === data).flatMap((a) => unidades(a.inicio, a.fim));
+  },
   async agendar(a) {
-    const blocos = L.get("blocos", {});
-    const us = unidades(a.inicio, a.fim);
-    if (us.some((u) => (blocos[a.data] || []).includes(u))) throw new Error("ocupado");
-    blocos[a.data] = [...(blocos[a.data] || []), ...us];
-    L.set("blocos", blocos);
-    const ags = L.get("ags", []); a.id = uid(); a.criadoEm = Date.now(); ags.push(a); L.set("ags", ags);
-    return a.id;
+    const ags = L.get("ags", []);
+    if (ags.some((x) => x.data === a.data && x.inicio < a.fim && a.inicio < x.fim)) throw new Error("ocupado");
+    const { servicoIds, ...resto } = a;
+    ags.push({ ...resto, id: uid(), criadoEm: Date.now() }); L.set("ags", ags);
   },
   async listAgenda(data) { return L.get("ags", []).filter((a) => a.data === data).sort((a, b) => a.inicio - b.inicio); },
-  async listProximos() {
-    const hoje = dataISO(new Date());
-    return L.get("ags", []).filter((a) => a.data >= hoje).sort((a, b) => a.data.localeCompare(b.data) || a.inicio - b.inicio);
-  },
-  async cancelar(a) {
-    L.set("ags", L.get("ags", []).filter((x) => x.id !== a.id));
-    const blocos = L.get("blocos", {});
-    const us = unidades(a.inicio, a.fim);
-    blocos[a.data] = (blocos[a.data] || []).filter((u) => !us.includes(u));
-    L.set("blocos", blocos);
-  },
-  async login() { return true; }, async logout() {}, onAuth(cb) { cb({ email: "demo" }); },
+  async cancelar(a) { L.set("ags", L.get("ags", []).filter((x) => x.id !== a.id)); },
+  async login() { return true; }, async logout() {}, async souAdmin() { return true; },
+  onAuth(cb) { cb({ email: "demo" }); },
 };
 
-/* ================================ FIREBASE ================================ */
-async function criarFirebase() {
-  const V = "10.12.2";
-  const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
-  const F = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
-  const A = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
-  const app = initializeApp(firebaseConfig);
-  const db = F.getFirestore(app);
-  const auth = A.getAuth(app);
+/* ================================ SUPABASE ================================ */
+async function criarSupabase() {
+  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+  const sb = createClient(supabaseConfig.url, supabaseConfig.chave);
+  const ok = ({ data, error }) => { if (error) throw error; return data; };
 
   return {
     async getConfig() {
-      const s = await F.getDoc(F.doc(db, "config", "geral"));
-      return s.exists() ? s.data().valor ? JSON.parse(s.data().valor) : PADRAO : PADRAO;
+      const r = ok(await sb.from("config").select("valor").eq("id", 1).maybeSingle());
+      return r?.valor || PADRAO;
     },
-    // guardamos como texto JSON (Firestore não aceita arrays aninhados)
-    async saveConfig(c) { await F.setDoc(F.doc(db, "config", "geral"), { valor: JSON.stringify(c) }); },
-    async listServicos() {
-      const q = await F.getDocs(F.query(F.collection(db, "servicos"), F.orderBy("ordem")));
-      return q.docs.map((d) => ({ id: d.id, ...d.data() }));
-    },
+    async saveConfig(c) { ok(await sb.from("config").upsert({ id: 1, valor: c })); },
+    async listServicos() { return ok(await sb.from("servicos").select("*").order("ordem")); },
     async saveServico(s) {
-      const { id, ...dados } = s;
-      if (id) await F.setDoc(F.doc(db, "servicos", id), dados);
-      else await F.addDoc(F.collection(db, "servicos"), { ...dados, ordem: Date.now() });
+      const { id, nome, descricao, preco, duracao, foto } = s;
+      const dados = { nome, descricao: descricao || "", preco, duracao, foto: foto || "" };
+      ok(id ? await sb.from("servicos").update(dados).eq("id", id) : await sb.from("servicos").insert(dados));
     },
-    async deleteServico(id) { await F.deleteDoc(F.doc(db, "servicos", id)); },
+    async deleteServico(id) { ok(await sb.from("servicos").delete().eq("id", id)); },
     async ocupados(data) {
-      const q = await F.getDocs(F.query(F.collection(db, "blocos"), F.where("data", "==", data)));
-      return q.docs.map((d) => d.data().m);
+      // função do banco que devolve só início/fim (sem nome nem telefone das clientes)
+      const r = ok(await sb.rpc("horarios_ocupados", { p_data: data }));
+      return r.flatMap((x) => unidades(x.inicio, x.fim));
     },
     async agendar(a) {
-      // Um documento por bloco de 15 min, com ID fixo "data_minuto".
-      // Se algum já existir, a regra de segurança recusa e NADA é gravado
-      // (evita duas clientes no mesmo horário).
-      const batch = F.writeBatch(db);
-      for (const m of unidades(a.inicio, a.fim))
-        batch.set(F.doc(db, "blocos", `${a.data}_${m}`), { data: a.data, m });
-      const ref = F.doc(F.collection(db, "agendamentos"));
-      batch.set(ref, { ...a, criadoEm: Date.now() });
-      try { await batch.commit(); } catch (e) { throw new Error("ocupado"); }
-      return ref.id;
+      // O banco recalcula duração e valor a partir dos serviços e recusa
+      // qualquer sobreposição de horário (mesmo com duas clientes ao mesmo tempo).
+      const { data, error } = await sb.rpc("agendar", {
+        p_data: a.data, p_inicio: a.inicio, p_servicos: a.servicoIds,
+        p_nome: a.nome, p_fone: a.fone, p_obs: a.obs || "",
+        p_total: a.origem === "manual" ? a.total : null,
+      });
+      if (error) throw new Error(/ocupado/i.test(error.message) ? "ocupado" : error.message);
+      return data;
     },
-    async listAgenda(data) {
-      const q = await F.getDocs(F.query(F.collection(db, "agendamentos"), F.where("data", "==", data)));
-      return q.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.inicio - b.inicio);
+    async listAgenda(data) { return ok(await sb.from("agendamentos").select("*").eq("data", data).order("inicio")); },
+    async cancelar(a) { ok(await sb.from("agendamentos").delete().eq("id", a.id)); },
+    async login(email, senha) { ok(await sb.auth.signInWithPassword({ email, password: senha })); },
+    async logout() { await sb.auth.signOut(); },
+    async souAdmin() { return ok(await sb.rpc("sou_admin")) === true; },
+    onAuth(cb) {
+      let atual; // só avisa quando o usuário realmente muda (evita redesenhar ao voltar à aba)
+      sb.auth.onAuthStateChange((_evento, sessao) => {
+        const id = sessao?.user?.id || null;
+        if (id === atual) return;
+        atual = id;
+        setTimeout(() => cb(sessao?.user || null));
+      });
     },
-    async listProximos() {
-      const q = await F.getDocs(F.query(F.collection(db, "agendamentos"), F.where("data", ">=", dataISO(new Date())), F.orderBy("data")));
-      return q.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.data.localeCompare(b.data) || a.inicio - b.inicio);
-    },
-    async cancelar(a) {
-      const batch = F.writeBatch(db);
-      batch.delete(F.doc(db, "agendamentos", a.id));
-      for (const m of unidades(a.inicio, a.fim)) batch.delete(F.doc(db, "blocos", `${a.data}_${m}`));
-      await batch.commit();
-    },
-    login: (email, senha) => A.signInWithEmailAndPassword(auth, email, senha),
-    logout: () => A.signOut(auth),
-    onAuth: (cb) => A.onAuthStateChanged(auth, cb),
   };
 }
 
-export const store = DEMO ? demo : await criarFirebase();
+export const store = DEMO ? demo : await criarSupabase();
 
 export async function carregarConfig() {
   const c = await store.getConfig();

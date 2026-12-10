@@ -1,0 +1,20 @@
+# O plano grátis do Supabase pausa o projeto após 7 dias sem uso.
+# Esta rotina faz uma consulta simples 2x por semana para mantê-lo ativo.
+name: Manter Supabase ativo
+on:
+  schedule:
+    - cron: "17 12 * * 1,4"   # segunda e quinta, 09:17 (Brasília)
+  workflow_dispatch: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Consultar o banco
+        run: |
+          URL=$(grep -oP 'url:\s*"\K[^"]*' js/config.js | head -1)
+          KEY=$(grep -oP 'chave:\s*"\K[^"]*' js/config.js | head -1)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "Supabase ainda não configurado"; exit 0; fi
+          curl -fsS -X POST "$URL/rest/v1/rpc/horarios_ocupados" \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+            -d "{\"p_data\":\"$(date +%F)\"}"

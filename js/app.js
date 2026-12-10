@@ -131,7 +131,7 @@ async function confirmar() {
   const nome = $("#nome").value.trim(), fone = $("#fone").value.trim(), obs = $("#obs").value.trim();
   const ag = {
     data: estado.data, inicio: estado.hora, fim: estado.hora + duracaoTotal(), duracao: duracaoTotal(),
-    servicos: escolhidos().map((s) => s.nome), total: valorTotal(), nome, fone, obs, origem: "site",
+    servicos: escolhidos().map((s) => s.nome), servicoIds: escolhidos().map((s) => s.id), total: valorTotal(), nome, fone, obs, origem: "site",
   };
   try {
     await store.agendar(ag);

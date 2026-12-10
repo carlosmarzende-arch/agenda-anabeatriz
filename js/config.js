@@ -11,19 +11,16 @@ export const NEGOCIO = {
   endereco: "",                        // opcional
 };
 
-// Cole aqui o objeto "firebaseConfig" do seu projeto Firebase
-// (Console Firebase → Configurações do projeto → Seus apps → Web).
-// Enquanto estiver como null, o site roda em MODO DEMONSTRAÇÃO
-// (dados salvos só no navegador, ótimo para testar o visual).
-export const firebaseConfig = null;
-/* Exemplo:
-export const firebaseConfig = {
-  apiKey: "AIza....",
-  authDomain: "meu-projeto.firebaseapp.com",
-  projectId: "meu-projeto",
-  appId: "1:123:web:abc"
+// Dados do Supabase (painel do Supabase → Project Settings → API / Data API):
+//   url   = "Project URL"           ex.: https://abcdefgh.supabase.co
+//   chave = chave pública "anon" ou "publishable" (NUNCA a "service_role"/"secret")
+// Essa chave pode ficar no site: quem protege os dados são as regras do banco
+// (arquivo supabase/schema.sql).
+// Enquanto estiver vazio, o site roda em MODO DEMONSTRAÇÃO (dados só no navegador).
+export const supabaseConfig = {
+  url: "",
+  chave: "",
 };
-*/
 
 // Valores iniciais dos horários (a Ana altera depois no painel)
 export const PADRAO = {
