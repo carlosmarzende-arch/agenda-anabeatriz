@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // TROQUE pelo e-mail que a Ana usa para entrar no painel
+    function admin() {
+      return request.auth != null && request.auth.token.email == 'EMAIL_DA_ANA@gmail.com';
+    }
+
+    // Catálogo e configurações: qualquer um lê, só a Ana altera
+    match /servicos/{id} { allow read: if true; allow write: if admin(); }
+    match /config/{id}   { allow read: if true; allow write: if admin(); }
+
+    // Blocos de 15 min ocupados (sem dados pessoais). ID = "AAAA-MM-DD_minutoDoDia".
+    // Criar um bloco que já existe vira "update" => negado => evita horário duplicado.
+    match /blocos/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['data', 'm'])
+                    && request.resource.data.data is string
+                    && request.resource.data.m is int
+                    && request.resource.data.m >= 0 && request.resource.data.m < 1440
+                    && id == request.resource.data.data + '_' + string(request.resource.data.m);
+      allow update: if false;
+      allow delete: if admin();
+    }
+
+    // Dados das clientes: qualquer um cria (agendar), só a Ana lê/altera/apaga
+    match /agendamentos/{id} {
+      allow create: if request.resource.data.nome is string && request.resource.data.nome.size() <= 80
+                    && request.resource.data.fone is string && request.resource.data.fone.size() <= 20
+                    && request.resource.data.data is string && request.resource.data.data.size() == 10
+                    && request.resource.data.inicio is int && request.resource.data.fim is int
+                    && request.resource.data.fim > request.resource.data.inicio
+                    && request.resource.data.servicos is list && request.resource.data.servicos.size() <= 10;
+      allow read, update, delete: if admin();
+    }
+  }
+}

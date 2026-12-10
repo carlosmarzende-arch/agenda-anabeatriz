@@ -1,0 +1,14 @@
+# Netlify publica a pasta raiz a cada push na branch main (sem build).
+[build]
+  publish = "."
+  command = ""
+
+[[headers]]
+  for = "/admin.html"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+
+[[headers]]
+  for = "/js/*"
+  [headers.values]
+    Cache-Control = "no-cache"
