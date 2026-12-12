@@ -6,8 +6,8 @@ export const NEGOCIO = {
   nome: "Ana Beatriz Lash Designer",
   subtitulo: "Cílios & Sobrancelhas",
   // WhatsApp da Ana, só números, com 55 + DDD. Ex.: 5511999998888
-  whatsapp: "5500000000000",
-  instagram: "https://instagram.com/", // coloque o link do perfil
+  whatsapp: "5562982160946",
+  instagram: "https://instagram.com/annabeatriz.sobrancelhas", // coloque o link do perfil
   endereco: "",                        // opcional
 };
 
@@ -18,7 +18,7 @@ export const NEGOCIO = {
 // (arquivo supabase/schema.sql).
 // Enquanto estiver vazio, o site roda em MODO DEMONSTRAÇÃO (dados só no navegador).
 export const supabaseConfig = {
-  url: "",
+  url: "https://kbtofsfgnqfzuadiwfro.supabase.co",
   chave: "",
 };
 
