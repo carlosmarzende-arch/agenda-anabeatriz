@@ -32,13 +32,13 @@ export const PADRAO = {
   diasAFrente: 45,      // até quantos dias à frente aceita agendamento
   // 0=domingo ... 6=sábado ; lista de faixas "HH:MM"
   horarios: {
-    0: [],
-    1: [["09:00", "12:00"], ["13:30", "18:00"]],
-    2: [["09:00", "12:00"], ["13:30", "18:00"]],
-    3: [["09:00", "12:00"], ["13:30", "18:00"]],
-    4: [["09:00", "12:00"], ["13:30", "18:00"]],
-    5: [["09:00", "12:00"], ["13:30", "18:00"]],
-    6: [["09:00", "14:00"]],
+    0: [],                    // domingo — folga
+    1: [],                    // segunda — folga
+    2: [["08:00", "18:00"]],  // terça
+    3: [["08:00", "18:00"]],  // quarta
+    4: [["08:00", "18:00"]],  // quinta
+    5: [["08:00", "18:00"]],  // sexta
+    6: [["08:00", "18:00"]],  // sábado
   },
   diasFechados: [],     // datas "AAAA-MM-DD" sem atendimento (folgas/feriados)
 };
