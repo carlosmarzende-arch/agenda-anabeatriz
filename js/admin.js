@@ -13,22 +13,33 @@ const soNum = (t) => t.replace(/\D/g, "");
 
 /* ------------------------------ Login ------------------------------ */
 let avisoLogin = "";
-function telaLogin(erro = avisoLogin) {
+function telaLogin(erro = avisoLogin, emailAnterior = "") {
   avisoLogin = "";
   $("#app").innerHTML = `
-    <div class="box" style="margin-top:28px">
+    <form class="box" id="form-login" style="margin-top:28px">
       <h3>Entrar</h3>
-      <label class="campo">E-mail</label><input type="email" id="em" autocomplete="username">
-      <label class="campo">Senha</label><input type="password" id="pw" autocomplete="current-password">
-      <div class="msg-erro">${erro}</div>
-      <button class="btn" id="ok" style="margin-top:14px;width:100%">Entrar</button>
-    </div>`;
-  const entrar = async () => {
-    try { await store.login($("#em").value.trim(), $("#pw").value); }
-    catch { telaLogin("E-mail ou senha incorretos."); }
-  };
-  $("#ok").onclick = entrar;
-  $("#pw").onkeydown = (e) => e.key === "Enter" && entrar();
+      <label class="campo" for="em">E-mail</label><input type="email" id="em" autocomplete="username" required>
+      <label class="campo" for="pw">Senha</label><input type="password" id="pw" autocomplete="current-password" required>
+      <div class="msg-erro" id="erro-login"></div>
+      <button class="btn" type="submit" id="ok" style="margin-top:14px;width:100%">Entrar</button>
+    </form>`;
+  $("#erro-login").textContent = erro;
+  if (emailAnterior) $("#em").value = emailAnterior;
+  // <form> + submit: o Enter funciona sozinho, sem interceptar o teclado
+  $("#form-login").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = $("#em").value.trim();
+    $("#ok").disabled = true; $("#ok").textContent = "Entrando…";
+    try { await store.login(email, $("#pw").value); }
+    catch (err) {
+      console.error(err);
+      const msg = /confirm/i.test(err?.message || "") ? "E-mail ainda não confirmado no Supabase (marque Auto Confirm)."
+        : /fetch|network/i.test(err?.message || "") ? "Sem conexão com o servidor. Tente de novo."
+        : "E-mail ou senha incorretos.";
+      telaLogin(msg, email);
+      $("#pw").focus();
+    }
+  });
 }
 
 /* ------------------------------ Estrutura ------------------------------ */
