@@ -19,7 +19,7 @@ export const NEGOCIO = {
 // Enquanto estiver vazio, o site roda em MODO DEMONSTRAÇÃO (dados só no navegador).
 export const supabaseConfig = {
   url: "https://kbtofsfgnqfzuadiwfro.supabase.co",
-  chave: "",
+  chave: "sb_publishable_S3vY6YcrLKOir5BO7aLfpw__kUmN6wo",
 };
 
 // Valores iniciais dos horários (a Ana altera depois no painel)
