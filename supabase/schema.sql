@@ -107,6 +107,14 @@ exception when exclusion_violation then
   raise exception 'ocupado';
 end $$;
 
+-- Permissões explícitas (funciona mesmo com "Grant API access automatically" desligado).
+-- O que cada um pode REALMENTE ver/alterar é limitado pelas regras RLS acima.
+grant usage on schema public to anon, authenticated;
+grant select on public.servicos, public.config to anon, authenticated;
+grant insert, update, delete on public.servicos, public.config to authenticated;
+grant select, insert, update, delete on public.agendamentos to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
+
 revoke all on function public.agendar(date, int, uuid[], text, text, text, numeric) from public;
 grant execute on function public.agendar(date, int, uuid[], text, text, text, numeric) to anon, authenticated;
 grant execute on function public.horarios_ocupados(date) to anon, authenticated;
