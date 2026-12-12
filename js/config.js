@@ -6,7 +6,9 @@ export const NEGOCIO = {
   nome: "Ana Beatriz Lash Designer",
   nomeCurto: "Ana Beatriz",          // título grande do topo
   profissao: "Lash Designer",        // linha abaixo do nome
-  iniciais: "AB",                    // monograma
+  iniciais: "AB",                    // usado se não houver logo
+  logo: "img/logo.svg",              // logo completo (topo do site)
+  monograma: "img/monograma.svg",    // só o "AB" (ícone e painel)
   frase: "Cílios e sobrancelhas com acabamento natural e delicado",
   // WhatsApp da Ana, só números, com 55 + DDD. Ex.: 5511999998888
   whatsapp: "5562982160946",

@@ -26,6 +26,10 @@ function barra(mostrar, sub = "", principal = "", rotulo = "", habilitado = fals
   const b = $("#avancar");
   b.textContent = rotulo; b.disabled = !habilitado; b.onclick = acao;
 }
+// Logo (se houver) ou monograma + nome
+const marca = () => NEGOCIO.logo
+  ? `<h1><img class="logo" src="${esc(NEGOCIO.logo)}" alt="${esc(NEGOCIO.nome)}" width="240" height="201"></h1>`
+  : `<div class="mono">${esc(NEGOCIO.iniciais)}</div><h1 class="disp">${esc(NEGOCIO.nomeCurto)}</h1><div class="cap">${esc(NEGOCIO.profissao)}</div>`;
 const rodape = () => `<footer class="rodape">© ${new Date().getFullYear()} ${esc(NEGOCIO.nome)}</footer>`;
 const passos = (n) => `<div class="steps">${["Serviço", "Horário", "Dados"].map((s, i) =>
   `<span class="${i <= n ? "on" : ""}"><b>${i + 1}</b>${s}</span>${i < 2 ? "<i></i>" : ""}`).join("")}</div>`;
@@ -37,9 +41,7 @@ const topo = (passo, titulo, voltar) => `
 function telaServicos() {
   const hero = `
     <header class="hero">
-      <div class="mono">${esc(NEGOCIO.iniciais)}</div>
-      <h1 class="disp">${esc(NEGOCIO.nomeCurto)}</h1>
-      <div class="cap">${esc(NEGOCIO.profissao)}</div>
+      ${marca()}
       <p class="tag">${esc(NEGOCIO.frase)}</p>
       <div class="social">
         ${NEGOCIO.instagram ? `<a class="pill" href="${esc(NEGOCIO.instagram)}" target="_blank" rel="noopener">${ICONE.instagram} ${esc(instagramArroba())}</a>` : ""}
@@ -235,7 +237,7 @@ function telaSucesso(ag) {
 
 /* ------------------------------ Início ------------------------------ */
 (async () => {
-  $("#tela").innerHTML = `<div class="hero"><div class="mono">${esc(NEGOCIO.iniciais)}</div><h1 class="disp">${esc(NEGOCIO.nomeCurto)}</h1><div class="cap">${esc(NEGOCIO.profissao)}</div></div><div class="wrap" style="margin-top:22px"><div class="vazio">Carregando…</div></div>`;
+  $("#tela").innerHTML = `<div class="hero">${marca()}</div><div class="wrap" style="margin-top:22px"><div class="vazio">Carregando…</div></div>`;
   try {
     [estado.config, estado.servicos] = await Promise.all([carregarConfig(), store.listServicos()]);
     telaServicos();

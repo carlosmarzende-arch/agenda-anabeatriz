@@ -21,8 +21,8 @@ function telaLogin(erro = avisoLogin, emailAnterior = "") {
   avisoLogin = "";
   $("#app").innerHTML = `
     <header class="hero" style="padding-bottom:30px">
-      <div class="mono">${esc(NEGOCIO.iniciais)}</div>
-      <h1 class="disp">Painel</h1><div class="cap">${esc(NEGOCIO.nomeCurto)}</div>
+      ${NEGOCIO.logo ? `<img class="logo" src="${esc(NEGOCIO.logo)}" alt="${esc(NEGOCIO.nome)}" style="width:180px">` : `<div class="mono">${esc(NEGOCIO.iniciais)}</div><h1 class="disp">${esc(NEGOCIO.nomeCurto)}</h1>`}
+      <div class="cap" style="margin-top:14px">Painel</div>
     </header>
     <div class="wrap">
       <form class="card" id="form-login">
@@ -58,7 +58,7 @@ function desenhar() {
   const titulos = { agenda: "Sua agenda", servicos: "Seus serviços", horarios: "Seus horários" };
   $("#app").innerHTML = `
     <div class="adm-h"><div><div class="cap">Olá, ${esc(NEGOCIO.nomeCurto.split(" ")[0])}</div><div class="disp">${titulos[S.aba]}</div></div>
-      <button class="avatar" id="sair" title="Sair">${esc(NEGOCIO.nomeCurto.charAt(0))}</button></div>
+      <button class="avatar ${NEGOCIO.monograma ? "com-logo" : ""}" id="sair" title="Sair">${NEGOCIO.monograma ? `<img src="${esc(NEGOCIO.monograma)}" alt="">` : esc(NEGOCIO.nomeCurto.charAt(0))}</button></div>
     <nav class="tabs">${["agenda", "servicos", "horarios"].map((a) =>
       `<button class="tab ${S.aba === a ? "on" : ""}" data-a="${a}">${{ agenda: "Agenda", servicos: "Serviços", horarios: "Horários" }[a]}</button>`).join("")}</nav>
     <div class="wrap" id="conteudo"></div>`;
