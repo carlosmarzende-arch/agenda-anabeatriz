@@ -81,6 +81,9 @@ $$;
 
 -- Criar agendamento. Duração e valor são calculados AQUI a partir dos
 -- serviços (a cliente não consegue mandar valor ou duração falsos).
+-- Para clientes, o banco também confere: expediente, folgas, horário já
+-- passado e no máximo 3 agendamentos futuros por telefone (anti-spam).
+-- A Ana (admin) pode encaixar fora dessas regras pelo painel.
 create or replace function public.agendar(
   p_data date, p_inicio int, p_servicos uuid[],
   p_nome text, p_fone text, p_obs text default '', p_total numeric default null
@@ -88,26 +91,59 @@ create or replace function public.agendar(
 language plpgsql security definer set search_path = public as $$
 declare
   v_dur int; v_total numeric; v_nomes text[]; v_id uuid;
+  v_admin boolean := public.is_admin();
+  v_agora timestamp := now() at time zone 'America/Sao_Paulo';
   v_hoje date := (now() at time zone 'America/Sao_Paulo')::date;
+  v_fone text := regexp_replace(coalesce(p_fone, ''), '\D', '', 'g');
+  v_cfg jsonb; v_dentro boolean;
 begin
-  if p_data < v_hoje or p_data > v_hoje + 366 then
-    raise exception 'data invalida';
-  end if;
   select (ceil(sum(s.duracao) / 15.0) * 15)::int, sum(s.preco), array_agg(s.nome order by s.ordem)
     into v_dur, v_total, v_nomes
     from public.servicos s where s.id = any(p_servicos);
   if v_dur is null then raise exception 'servico invalido'; end if;
 
+  if not v_admin then
+    if p_data < v_hoje or p_data > v_hoje + 366 then raise exception 'data invalida'; end if;
+    if p_data = v_hoje and p_inicio <= extract(hour from v_agora) * 60 + extract(minute from v_agora) then
+      raise exception 'horario passado';
+    end if;
+    if p_inicio % 15 <> 0 then raise exception 'horario invalido'; end if;
+    if char_length(trim(coalesce(p_nome, ''))) < 2 then raise exception 'nome invalido'; end if;
+    if length(v_fone) not between 10 and 13 then raise exception 'telefone invalido'; end if;
+    if (select count(*) from public.agendamentos a
+        where a.data >= v_hoje and regexp_replace(a.fone, '\D', '', 'g') = v_fone) >= 3 then
+      raise exception 'limite de agendamentos';
+    end if;
+    select c.valor into v_cfg from public.config c where c.id = 1;
+    if v_cfg is not null then
+      if coalesce(v_cfg -> 'diasFechados', '[]'::jsonb) ? p_data::text then raise exception 'dia fechado'; end if;
+      select exists (
+        select 1 from jsonb_array_elements(coalesce(v_cfg -> 'horarios' -> (extract(dow from p_data)::int)::text, '[]'::jsonb)) f
+        where p_inicio >= split_part(f ->> 0, ':', 1)::int * 60 + split_part(f ->> 0, ':', 2)::int
+          and p_inicio + v_dur <= split_part(f ->> 1, ':', 1)::int * 60 + split_part(f ->> 1, ':', 2)::int
+      ) into v_dentro;
+      if not v_dentro then raise exception 'fora do expediente'; end if;
+    end if;
+  end if;
+
   insert into public.agendamentos (data, inicio, fim, duracao, servicos, total, nome, fone, obs, origem)
   values (p_data, p_inicio, p_inicio + v_dur, v_dur, v_nomes,
-          case when public.is_admin() and p_total is not null then p_total else v_total end,
+          case when v_admin and p_total is not null then p_total else v_total end,
           trim(p_nome), trim(p_fone), coalesce(p_obs, ''),
-          case when public.is_admin() then 'manual' else 'site' end)
+          case when v_admin then 'manual' else 'site' end)
   returning id into v_id;
   return v_id;
 exception when exclusion_violation then
   raise exception 'ocupado';
 end $$;
+
+-- Horário padrão (só é criado se ainda não existir; depois a Ana muda no painel)
+insert into public.config (id, valor) values (1, '{
+  "passo": 30, "antecedenciaH": 2, "diasAFrente": 45, "diasFechados": [],
+  "horarios": {"0": [], "1": [],
+    "2": [["08:00","18:00"]], "3": [["08:00","18:00"]], "4": [["08:00","18:00"]],
+    "5": [["08:00","18:00"]], "6": [["08:00","18:00"]]}
+}') on conflict (id) do nothing;
 
 -- Permissões explícitas (funciona mesmo com "Grant API access automatically" desligado).
 -- O que cada um pode REALMENTE ver/alterar é limitado pelas regras RLS acima.

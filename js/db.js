@@ -69,7 +69,7 @@ const demo = {
 
 /* ================================ SUPABASE ================================ */
 async function criarSupabase() {
-  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm");
   const sb = createClient(supabaseConfig.url, supabaseConfig.chave);
   const ok = ({ data, error }) => { if (error) throw error; return data; };
 
@@ -103,7 +103,7 @@ async function criarSupabase() {
         p_nome: a.nome, p_fone: a.fone, p_obs: a.obs || "",
         p_total: a.origem === "manual" ? a.total : null,
       });
-      if (error) throw new Error(/ocupado/i.test(error.message) ? "ocupado" : error.message);
+      if (error) throw new Error(/ocupado/i.test(error.message) ? "ocupado" : /limite/i.test(error.message) ? "limite" : error.message);
       return data;
     },
     async listAgenda(data) { return ok(await sb.from("agendamentos").select("*").eq("data", data).order("inicio")); },

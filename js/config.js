@@ -21,6 +21,7 @@ export const NEGOCIO = {
 //   chave = chave pública "anon" ou "publishable" (NUNCA a "service_role"/"secret")
 // Essa chave pode ficar no site: quem protege os dados são as regras do banco
 // (arquivo supabase/schema.sql).
+// Se trocar de projeto Supabase, atualize também o endereço em vercel.json (Content-Security-Policy).
 // Enquanto estiver vazio, o site roda em MODO DEMONSTRAÇÃO (dados só no navegador).
 export const supabaseConfig = {
   url: "https://kbtofsfgnqfzuadiwfro.supabase.co",

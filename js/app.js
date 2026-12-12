@@ -196,6 +196,9 @@ async function confirmar() {
     if (e.message === "ocupado") {
       $("#erro").textContent = "Esse horário acabou de ser reservado por outra cliente. Vamos escolher outro 💛";
       estado.hora = null; setTimeout(() => { telaData(); rolarTopo(); }, 2200);
+    } else if (e.message === "limite") {
+      $("#erro").textContent = "Você já tem 3 horários marcados. Para agendar mais, fale com a Ana no WhatsApp 💛";
+      b.disabled = false; b.textContent = "Confirmar ✓";
     } else {
       $("#erro").textContent = "Não foi possível reservar agora. Verifique sua internet e tente de novo.";
       b.disabled = false; b.textContent = "Confirmar ✓";
