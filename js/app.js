@@ -1,57 +1,84 @@
 import { NEGOCIO } from "./config.js";
-import { store, DEMO, carregarConfig, horariosLivres, minToHhmm, arred, dataISO, brl, fmtDur } from "./db.js";
+import { store, DEMO, carregarConfig, gradeHorarios, minToHhmm, arred, dataISO, brl, fmtDur } from "./db.js";
+import { $, esc, ICONE, fotoHTML, agrupar } from "./ui.js";
 
-const $ = (s) => document.querySelector(s);
-const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const estado = { servicos: [], config: null, sel: new Set(), filtro: null, data: null, hora: null };
 
-const estado = { passo: 0, servicos: [], config: null, sel: new Set(), data: null, hora: null, livres: [] };
-
-$("#titulo-negocio").textContent = NEGOCIO.nome;
-$("#sub").textContent = NEGOCIO.subtitulo;
-$("#rodape").textContent = `© ${new Date().getFullYear()} ${NEGOCIO.nome}`;
 if (DEMO) $("#demo").hidden = false;
-document.title = `Agende seu horário · ${NEGOCIO.nome}`;
 
 const escolhidos = () => estado.servicos.filter((s) => estado.sel.has(s.id));
 const duracaoTotal = () => arred(escolhidos().reduce((a, s) => a + Number(s.duracao), 0));
 const valorTotal = () => escolhidos().reduce((a, s) => a + Number(s.preco), 0);
+const nomesEscolhidos = () => escolhidos().map((s) => s.nome).join(" + ");
+const isoParaData = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
+const fmtDataLonga = (iso) => isoParaData(iso).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
+const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const instagramArroba = () => "@" + (NEGOCIO.instagram || "").replace(/\/+$/, "").split("/").pop();
+const linkWhats = (msg) => `https://wa.me/${NEGOCIO.whatsapp}${msg ? "?text=" + encodeURIComponent(msg) : ""}`;
+const rolarTopo = () => window.scrollTo(0, 0);
 
-function pintarPassos() {
-  [...$("#passos").children].forEach((el, i) => el.classList.toggle("on", i <= estado.passo));
-}
-function barra(mostrar, texto, rotulo, habilitado, acao) {
+function barra(mostrar, sub = "", principal = "", rotulo = "", habilitado = false, acao = null) {
   $("#barra").hidden = !mostrar;
-  $("#resumo").innerHTML = texto || "";
+  if (!mostrar) return;
+  $("#bar-sub").textContent = sub;
+  $("#bar-main").textContent = principal;
   const b = $("#avancar");
   b.textContent = rotulo; b.disabled = !habilitado; b.onclick = acao;
 }
+const rodape = () => `<footer class="rodape">© ${new Date().getFullYear()} ${esc(NEGOCIO.nome)}</footer>`;
+const passos = (n) => `<div class="steps">${["Serviço", "Horário", "Dados"].map((s, i) =>
+  `<span class="${i <= n ? "on" : ""}"><b>${i + 1}</b>${s}</span>${i < 2 ? "<i></i>" : ""}`).join("")}</div>`;
+const topo = (passo, titulo, voltar) => `
+  <div class="top"><button class="circulo" id="voltar" aria-label="Voltar">←</button>
+  <div><div class="cap">Passo ${passo} de 3</div><div class="disp">${titulo}</div></div></div>`;
 
 /* ------------------------------ Passo 1: serviços ------------------------------ */
 function telaServicos() {
-  estado.passo = 0; pintarPassos();
-  const t = $("#tela");
+  const hero = `
+    <header class="hero">
+      <div class="mono">${esc(NEGOCIO.iniciais)}</div>
+      <h1 class="disp">${esc(NEGOCIO.nomeCurto)}</h1>
+      <div class="cap">${esc(NEGOCIO.profissao)}</div>
+      <p class="tag">${esc(NEGOCIO.frase)}</p>
+      <div class="social">
+        ${NEGOCIO.instagram ? `<a class="pill" href="${esc(NEGOCIO.instagram)}" target="_blank" rel="noopener">${ICONE.instagram} ${esc(instagramArroba())}</a>` : ""}
+        ${NEGOCIO.whatsapp ? `<a class="pill" href="${linkWhats()}" target="_blank" rel="noopener">${ICONE.whatsapp} WhatsApp</a>` : ""}
+      </div>
+    </header>`;
   if (!estado.servicos.length) {
-    t.innerHTML = `<div class="vazio" style="margin-top:20px">Os serviços ainda estão sendo cadastrados. Volte em breve! 💖</div>`;
+    $("#tela").innerHTML = hero + `<div class="wrap" style="margin-top:22px"><div class="vazio">Os procedimentos estão sendo cadastrados.<br>Enquanto isso, chame no WhatsApp 💛</div></div>` + rodape();
     barra(false); return;
   }
-  t.innerHTML = `<h2 class="titulo">Escolha o(s) procedimento(s)</h2><div class="grid">` +
-    estado.servicos.map((s) => `
-      <div class="card ${estado.sel.has(s.id) ? "sel" : ""}" data-id="${s.id}">
-        <div class="foto" style="${s.foto ? `background-image:url('${s.foto}')` : ""}">${s.foto ? "" : "✨"}</div>
-        <div class="info"><h3>${esc(s.nome)}</h3><p>${esc(s.descricao)}</p>
-          <div class="meta"><span class="preco">${brl(s.preco)}</span><span>⏱ ${fmtDur(s.duracao)}</span></div></div>
-        <div class="check">✓</div>
-      </div>`).join("") + `</div>`;
-  t.querySelectorAll(".card").forEach((c) => c.onclick = () => {
+  const grupos = agrupar(estado.servicos);
+  const cats = [...grupos.keys()];
+  if (estado.filtro && !grupos.has(estado.filtro)) estado.filtro = null;
+  const chips = cats.length > 1 ? `<div class="chips" role="tablist">
+      <button class="chip ${!estado.filtro ? "on" : ""}" data-f="">Todos</button>
+      ${cats.map((c) => `<button class="chip ${estado.filtro === c ? "on" : ""}" data-f="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : "";
+  const secoes = cats.filter((c) => !estado.filtro || c === estado.filtro).map((c) => {
+    const lista = grupos.get(c);
+    return `<h2 class="sec disp">${esc(c)} <small>${lista.length} ${lista.length > 1 ? "procedimentos" : "procedimento"}</small></h2>` +
+      lista.map((s) => `
+        <button class="svc ${estado.sel.has(s.id) ? "sel" : ""}" data-id="${s.id}" aria-pressed="${estado.sel.has(s.id)}">
+          ${fotoHTML(s)}
+          <div class="t"><h3>${esc(s.nome)}</h3>${s.descricao ? `<p>${esc(s.descricao)}</p>` : ""}
+            <div class="row"><span class="price">${brl(s.preco)}</span><span class="dur">${ICONE.relogio} ${fmtDur(Number(s.duracao))}</span></div></div>
+          <span class="add" aria-hidden="true">${estado.sel.has(s.id) ? "✓" : "+"}</span>
+        </button>`).join("");
+  }).join("");
+  $("#tela").innerHTML = hero + passos(0) + `<div class="wrap">${chips}${secoes}</div>` + rodape();
+
+  document.querySelectorAll(".chip").forEach((c) => c.onclick = () => { estado.filtro = c.dataset.f || null; telaServicos(); });
+  document.querySelectorAll(".svc").forEach((c) => c.onclick = () => {
     const id = c.dataset.id;
     estado.sel.has(id) ? estado.sel.delete(id) : estado.sel.add(id);
-    estado.data = estado.hora = null;
-    telaServicos();
+    estado.hora = null;
+    const y = window.scrollY; telaServicos(); window.scrollTo(0, y);
   });
   const n = estado.sel.size;
-  barra(true, n ? `<b>${n}</b> selecionado(s) · ${fmtDur(duracaoTotal())} · <b>${brl(valorTotal())}</b>` : "Selecione ao menos um serviço",
-    "Escolher horário", n > 0, telaData);
+  barra(true, n ? `${n} ${n > 1 ? "serviços" : "serviço"} · ${fmtDur(duracaoTotal())}` : "Toque para escolher",
+    n ? brl(valorTotal()) : "Seus procedimentos", "Ver horários →", n > 0, () => { telaData(); rolarTopo(); });
 }
 
 /* --------------------------- Passo 2: dia e horário --------------------------- */
@@ -60,121 +87,160 @@ function proximosDias() {
   for (let i = 0; i <= estado.config.diasAFrente; i++) { const d = new Date(hoje); d.setDate(d.getDate() + i); out.push(d); }
   return out;
 }
-function diaAtende(d) {
-  return (estado.config.horarios[d.getDay()] || []).length > 0 && !estado.config.diasFechados.includes(dataISO(d));
-}
+// Dia aberto e com pelo menos um início possível (ex.: hoje à noite já não tem)
+const atendeNo = (d) => gradeHorarios({ data: dataISO(d), duracao: duracaoTotal(), config: estado.config, ocupados: [] }).length > 0;
+
 function telaData() {
-  estado.passo = 1; pintarPassos();
   const dias = proximosDias();
-  $("#tela").innerHTML = `
-    <button class="link" id="voltar">← Trocar procedimentos</button>
-    <div class="box"><b>${escolhidos().map((s) => esc(s.nome)).join(" + ")}</b><div class="dica">Duração total: ${fmtDur(duracaoTotal())}</div></div>
-    <h2 class="titulo">Escolha o dia</h2>
-    <div class="dias">${dias.map((d) => `
-      <div class="dia ${diaAtende(d) ? "" : "off"} ${dataISO(d) === estado.data ? "sel" : ""}" data-d="${dataISO(d)}">
-        <small>${SEMANA[d.getDay()]}</small><b>${d.getDate()}</b><small>${d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</small>
-      </div>`).join("")}</div>
-    <h2 class="titulo">Horários disponíveis</h2><div id="horas"></div>`;
-  $("#voltar").onclick = telaServicos;
+  if (!estado.data || !atendeNo(isoParaData(estado.data))) estado.data = dataISO(dias.find(atendeNo) || dias[0]);
+  const mes = isoParaData(estado.data).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  const primeiro = escolhidos()[0];
+  $("#tela").innerHTML = topo(2, "Escolha o horário") + `
+    <div class="wrap">
+      <div class="resumo">${fotoHTML(primeiro)}<div style="flex:1;min-width:0"><b>${esc(nomesEscolhidos())}</b>
+        <div class="muted" style="font-size:12.5px">Duração total ${fmtDur(duracaoTotal())} · ${brl(valorTotal())}</div></div></div>
+      <div class="mes"><span class="disp">${mes.replace(" de ", " ")}</span>
+        <span class="setas"><button id="esq" aria-label="Dias anteriores">‹</button><button id="dir" aria-label="Próximos dias">›</button></span></div>
+      <div class="dias" id="dias">${dias.map((d) => {
+        const iso = dataISO(d);
+        return `<button class="dia ${atendeNo(d) ? "" : "off"} ${iso === estado.data ? "on" : ""}" data-d="${iso}" ${atendeNo(d) ? "" : "disabled"}>
+          <small>${SEMANA[d.getDay()]}</small><b>${d.getDate()}</b><div class="pt"></div></button>`; }).join("")}</div>
+      <div id="horas"></div>
+    </div>` + rodape();
+  $("#voltar").onclick = () => { telaServicos(); };
+  const tira = $("#dias");
+  $("#esq").onclick = () => tira.scrollBy({ left: -250, behavior: "smooth" });
+  $("#dir").onclick = () => tira.scrollBy({ left: 250, behavior: "smooth" });
   document.querySelectorAll(".dia").forEach((el) => el.onclick = () => { estado.data = el.dataset.d; estado.hora = null; telaData(); });
-  if (estado.data) carregarHoras(); else $("#horas").innerHTML = `<div class="vazio">Selecione um dia acima.</div>`;
+  document.querySelector(".dia.on")?.scrollIntoView({ inline: "center", block: "nearest" });
+  carregarHoras();
   atualizaBarraData();
-  document.querySelector(".dia.sel")?.scrollIntoView({ inline: "center", block: "nearest" });
 }
 function atualizaBarraData() {
-  barra(true, estado.hora != null ? `<b>${fmtDataLonga(estado.data)}</b> às <b>${minToHhmm(estado.hora)}</b>` : "Escolha dia e horário",
-    "Continuar", estado.hora != null, telaDados);
+  const ok = estado.hora != null;
+  barra(true, ok ? maiuscula(fmtDataLonga(estado.data)) : "Escolha um horário",
+    ok ? `${minToHhmm(estado.hora)} – ${minToHhmm(estado.hora + duracaoTotal())}` : fmtDur(duracaoTotal()),
+    "Continuar →", ok, () => { telaDados(); rolarTopo(); });
 }
 async function carregarHoras() {
   const alvo = $("#horas");
-  alvo.innerHTML = `<div class="vazio">Carregando…</div>`;
+  alvo.innerHTML = `<div class="vazio" style="margin-top:18px">Buscando horários…</div>`;
+  let grade;
   try {
     const ocupados = await store.ocupados(estado.data);
-    estado.livres = horariosLivres({ data: estado.data, duracao: duracaoTotal(), config: estado.config, ocupados });
-  } catch (e) { console.error(e); alvo.innerHTML = `<div class="vazio">Não foi possível carregar os horários. Tente novamente.</div>`; return; }
-  if (!estado.livres.length) { alvo.innerHTML = `<div class="vazio">Sem horários livres neste dia para a duração escolhida. Tente outro dia 💕</div>`; return; }
-  alvo.innerHTML = `<div class="horas">${estado.livres.map((m) => `<div class="hora ${m === estado.hora ? "sel" : ""}" data-m="${m}">${minToHhmm(m)}</div>`).join("")}</div>`;
-  alvo.querySelectorAll(".hora").forEach((el) => el.onclick = () => {
+    grade = gradeHorarios({ data: estado.data, duracao: duracaoTotal(), config: estado.config, ocupados });
+  } catch (e) { console.error(e); alvo.innerHTML = `<div class="vazio" style="margin-top:18px">Não foi possível carregar os horários. Tente novamente.</div>`; return; }
+  if (!grade.length) {
+    alvo.innerHTML = `<div class="vazio" style="margin-top:18px">Não há mais horários neste dia. Escolha outro dia 💛</div>`; return;
+  }
+  if (!grade.some((h) => h.livre)) {
+    alvo.innerHTML = `<div class="vazio" style="margin-top:18px">Este dia está completo para ${fmtDur(duracaoTotal())} de atendimento.<br>Que tal outro dia? 💛</div>`; return;
+  }
+  const periodos = [["☀ Manhã", (t) => t < 720], ["◐ Tarde", (t) => t >= 720 && t < 1080], ["☾ Noite", (t) => t >= 1080]];
+  alvo.innerHTML = periodos.map(([nome, f]) => {
+    const hs = grade.filter((h) => f(h.t));
+    if (!hs.length) return "";
+    return `<div class="per">${nome}</div><div class="horas">${hs.map((h) =>
+      `<button class="hora ${h.t === estado.hora ? "on" : ""}" data-m="${h.t}" ${h.livre ? "" : "disabled aria-label='Ocupado'"}>${minToHhmm(h.t)}</button>`).join("")}</div>`;
+  }).join("") + `<p class="nota">Mostramos só os horários em que o seu atendimento de ${fmtDur(duracaoTotal())} cabe inteiro.</p>`;
+  alvo.querySelectorAll(".hora:not(:disabled)").forEach((el) => el.onclick = () => {
     estado.hora = Number(el.dataset.m);
-    alvo.querySelectorAll(".hora").forEach((x) => x.classList.toggle("sel", x === el));
+    alvo.querySelectorAll(".hora").forEach((x) => x.classList.toggle("on", x === el));
     atualizaBarraData();
   });
-}
-function fmtDataLonga(iso) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
 }
 
 /* ------------------------------ Passo 3: dados ------------------------------ */
 function telaDados() {
-  estado.passo = 2; pintarPassos();
   const salvo = JSON.parse(localStorage.getItem("abdd_cliente") || "{}");
-  $("#tela").innerHTML = `
-    <button class="link" id="voltar">← Trocar dia/horário</button>
-    <h2 class="titulo">Seus dados</h2>
-    <div class="box">
-      ${escolhidos().map((s) => `<div class="lin"><span>${esc(s.nome)}</span><span>${brl(s.preco)}</span></div>`).join("")}
-      <div class="lin tot"><span>${fmtDataLonga(estado.data)} · ${minToHhmm(estado.hora)} (${fmtDur(duracaoTotal())})</span><span>${brl(valorTotal())}</span></div>
-    </div>
-    <label class="campo">Seu nome</label><input type="text" id="nome" maxlength="80" autocomplete="name" value="${esc(salvo.nome || "")}">
-    <label class="campo">WhatsApp (com DDD)</label><input type="tel" id="fone" maxlength="20" autocomplete="tel" placeholder="(11) 99999-9999" value="${esc(salvo.fone || "")}">
-    <label class="campo">Observações (opcional)</label><textarea id="obs" rows="2" maxlength="300" placeholder="Ex.: alergia, primeira vez, fotos de referência…"></textarea>
-    <div class="msg-erro" id="erro"></div>`;
-  $("#voltar").onclick = telaData;
+  $("#tela").innerHTML = topo(3, "Seus dados") + `
+    <div class="wrap">
+      <div class="card" style="margin-top:12px">
+        ${escolhidos().map((s) => `<div class="linha"><span>${esc(s.nome)}</span><span>${brl(s.preco)}</span></div>`).join("")}
+        <div class="linha muted" style="font-size:13px"><span>${maiuscula(fmtDataLonga(estado.data))}</span><span>${minToHhmm(estado.hora)} – ${minToHhmm(estado.hora + duracaoTotal())}</span></div>
+        <div class="linha total"><span>Total</span><span>${brl(valorTotal())}</span></div>
+      </div>
+      <form id="form" novalidate>
+        <label class="campo" for="nome">Seu nome</label>
+        <input type="text" id="nome" maxlength="80" autocomplete="name" placeholder="Como podemos te chamar?" value="${esc(salvo.nome || "")}">
+        <label class="campo" for="fone">WhatsApp</label>
+        <input type="tel" id="fone" maxlength="20" autocomplete="tel" inputmode="tel" placeholder="(62) 99999-9999" value="${esc(salvo.fone || "")}">
+        <label class="campo" for="obs">Observações <span class="muted" style="font-weight:300">(opcional)</span></label>
+        <textarea id="obs" rows="2" maxlength="300" placeholder="Alergias, primeira vez, referência de estilo…"></textarea>
+        <div class="msg-erro" id="erro"></div>
+      </form>
+    </div>` + rodape();
+  $("#voltar").onclick = () => { telaData(); };
   const valida = () => $("#nome").value.trim().length >= 2 && $("#fone").value.replace(/\D/g, "").length >= 10;
-  const atualiza = () => barra(true, `Falta pouco! 💕`, "Confirmar agendamento", valida(), confirmar);
-  ["#nome", "#fone"].forEach((s) => $(s).oninput = atualiza);
+  const atualiza = () => barra(true, "Total", brl(valorTotal()), "Confirmar ✓", valida(), confirmar);
+  ["#nome", "#fone"].forEach((s) => $(s).addEventListener("input", atualiza));
+  $("#form").addEventListener("submit", (e) => { e.preventDefault(); if (valida()) confirmar(); });
   atualiza();
 }
 async function confirmar() {
-  const b = $("#avancar"); b.disabled = true; b.textContent = "Agendando…";
+  const b = $("#avancar"); b.disabled = true; b.textContent = "Reservando…";
   const nome = $("#nome").value.trim(), fone = $("#fone").value.trim(), obs = $("#obs").value.trim();
   const ag = {
     data: estado.data, inicio: estado.hora, fim: estado.hora + duracaoTotal(), duracao: duracaoTotal(),
-    servicos: escolhidos().map((s) => s.nome), servicoIds: escolhidos().map((s) => s.id), total: valorTotal(), nome, fone, obs, origem: "site",
+    servicos: escolhidos().map((s) => s.nome), servicoIds: escolhidos().map((s) => s.id),
+    total: valorTotal(), nome, fone, obs, origem: "site",
   };
   try {
     await store.agendar(ag);
     localStorage.setItem("abdd_cliente", JSON.stringify({ nome, fone }));
-    telaSucesso(ag);
+    telaSucesso(ag); rolarTopo();
   } catch (e) {
-    $("#erro").textContent = e.message === "ocupado"
-      ? "Ops! Esse horário acabou de ser reservado por outra cliente. Escolha outro, por favor."
-      : "Não foi possível agendar agora. Tente novamente.";
-    if (e.message === "ocupado") { estado.hora = null; setTimeout(telaData, 2200); }
-    else { b.disabled = false; b.textContent = "Confirmar agendamento"; }
+    console.error(e);
+    if (e.message === "ocupado") {
+      $("#erro").textContent = "Esse horário acabou de ser reservado por outra cliente. Vamos escolher outro 💛";
+      estado.hora = null; setTimeout(() => { telaData(); rolarTopo(); }, 2200);
+    } else {
+      $("#erro").textContent = "Não foi possível reservar agora. Verifique sua internet e tente de novo.";
+      b.disabled = false; b.textContent = "Confirmar ✓";
+    }
   }
 }
 
-/* ------------------------------ Passo 4: sucesso ------------------------------ */
+/* ------------------------------ Sucesso ------------------------------ */
+function linkGoogleAgenda(ag) {
+  const z = (m) => String(Math.floor(m / 60)).padStart(2, "0") + String(m % 60).padStart(2, "0") + "00";
+  const d = ag.data.replace(/-/g, "");
+  const p = new URLSearchParams({ action: "TEMPLATE", text: `${ag.servicos.join(" + ")} — ${NEGOCIO.nome}`,
+    dates: `${d}T${z(ag.inicio)}/${d}T${z(ag.fim)}`, ctz: "America/Sao_Paulo", details: "Agendado pelo site.", location: NEGOCIO.endereco || "" });
+  return "https://calendar.google.com/calendar/render?" + p;
+}
 function telaSucesso(ag) {
-  estado.passo = 3; pintarPassos(); barra(false);
-  const msg = `Olá! Acabei de agendar pelo site:\n${ag.servicos.join(" + ")}\n📅 ${fmtDataLonga(ag.data)} às ${minToHhmm(ag.inicio)}\n👤 ${ag.nome}`;
-  const wa = `https://wa.me/${NEGOCIO.whatsapp}?text=${encodeURIComponent(msg)}`;
+  barra(false);
+  const msg = `Olá, Ana! Acabei de agendar pelo site 💛\n${ag.servicos.join(" + ")}\n📅 ${maiuscula(fmtDataLonga(ag.data))} às ${minToHhmm(ag.inicio)}\n👤 ${ag.nome}`;
   $("#tela").innerHTML = `
-    <div class="sucesso"><div class="ic">🎉</div>
-      <h2>Agendamento confirmado!</h2>
-      <p style="margin:10px 0;color:var(--suave)">${esc(ag.nome)}, seu horário está reservado:</p>
-      <div class="box" style="text-align:left">
-        <div class="lin"><b>${ag.servicos.map(esc).join(" + ")}</b></div>
-        <div class="lin"><span>📅 ${fmtDataLonga(ag.data)}</span><b>${minToHhmm(ag.inicio)} – ${minToHhmm(ag.fim)}</b></div>
-        <div class="lin tot"><span>Valor</span><span>${brl(ag.total)}</span></div>
-        ${NEGOCIO.endereco ? `<div class="lin"><span>📍 ${esc(NEGOCIO.endereco)}</span></div>` : ""}
+    <div class="wrap sucesso">
+      <div class="check">✓</div>
+      <div class="cap">Agendamento confirmado</div>
+      <h2 class="disp" style="margin-top:8px">Te espero, ${esc(ag.nome.split(" ")[0])}!</h2>
+      <div class="card">
+        <div class="linha"><b style="font-weight:500">${ag.servicos.map(esc).join(" + ")}</b></div>
+        <div class="linha muted"><span>${maiuscula(fmtDataLonga(ag.data))}</span><span>${minToHhmm(ag.inicio)} – ${minToHhmm(ag.fim)}</span></div>
+        ${NEGOCIO.endereco ? `<div class="linha muted"><span>📍 ${esc(NEGOCIO.endereco)}</span></div>` : ""}
+        <div class="linha total"><span>Valor</span><span>${brl(ag.total)}</span></div>
       </div>
-      <a class="btn" style="display:inline-block;text-decoration:none;margin-top:8px" href="${wa}" target="_blank" rel="noopener">Avisar a Ana no WhatsApp</a>
-      <p class="dica" style="margin-top:14px">Precisa remarcar? Fale com a Ana pelo WhatsApp.</p>
-      <button class="link" id="novo">Fazer outro agendamento</button></div>`;
-  $("#novo").onclick = () => { estado.sel.clear(); estado.data = estado.hora = null; telaServicos(); };
+      <div class="acoes">
+        <a class="btn bloco" href="${linkWhats(msg)}" target="_blank" rel="noopener">${ICONE.whatsapp.replace("<svg", '<svg width="18" height="18"')} Avisar a Ana no WhatsApp</a>
+        <a class="btn sec bloco" href="${linkGoogleAgenda(ag)}" target="_blank" rel="noopener">📅 Salvar na minha agenda</a>
+      </div>
+      <p class="dica" style="margin-top:16px">Precisa remarcar? É só chamar a Ana no WhatsApp.</p>
+      <button class="link" id="novo" style="margin-top:6px">Fazer outro agendamento</button>
+    </div>` + rodape();
+  $("#novo").onclick = () => { estado.sel.clear(); estado.data = estado.hora = null; telaServicos(); rolarTopo(); };
 }
 
 /* ------------------------------ Início ------------------------------ */
 (async () => {
-  $("#tela").innerHTML = `<div class="vazio" style="margin-top:20px">Carregando…</div>`;
+  $("#tela").innerHTML = `<div class="hero"><div class="mono">${esc(NEGOCIO.iniciais)}</div><h1 class="disp">${esc(NEGOCIO.nomeCurto)}</h1><div class="cap">${esc(NEGOCIO.profissao)}</div></div><div class="wrap" style="margin-top:22px"><div class="vazio">Carregando…</div></div>`;
   try {
     [estado.config, estado.servicos] = await Promise.all([carregarConfig(), store.listServicos()]);
     telaServicos();
   } catch (e) {
     console.error(e);
-    $("#tela").innerHTML = `<div class="vazio" style="margin-top:20px">Não foi possível carregar. Atualize a página.</div>`;
+    $("#tela").innerHTML = `<div class="wrap" style="margin-top:40px"><div class="vazio">Não foi possível carregar. Atualize a página.</div></div>`;
   }
 })();

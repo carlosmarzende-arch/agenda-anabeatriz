@@ -4,11 +4,14 @@
 
 export const NEGOCIO = {
   nome: "Ana Beatriz Lash Designer",
-  subtitulo: "Cílios & Sobrancelhas",
+  nomeCurto: "Ana Beatriz",          // título grande do topo
+  profissao: "Lash Designer",        // linha abaixo do nome
+  iniciais: "AB",                    // monograma
+  frase: "Cílios e sobrancelhas com acabamento natural e delicado",
   // WhatsApp da Ana, só números, com 55 + DDD. Ex.: 5511999998888
   whatsapp: "5562982160946",
-  instagram: "https://instagram.com/annabeatriz.sobrancelhas", // coloque o link do perfil
-  endereco: "",                        // opcional
+  instagram: "https://instagram.com/annabeatriz.sobrancelhas",
+  endereco: "",                       // opcional (aparece na confirmação)
 };
 
 // Dados do Supabase (painel do Supabase → Project Settings → API / Data API):
@@ -41,10 +44,10 @@ export const PADRAO = {
 };
 
 export const SERVICOS_EXEMPLO = [
-  { nome: "Alongamento de cílios – Fio a fio", descricao: "Aplicação fio a fio, efeito natural e delicado.", preco: 150, duracao: 120 },
-  { nome: "Alongamento de cílios – Volume russo", descricao: "Mais volume e densidade, olhar marcante.", preco: 190, duracao: 150 },
-  { nome: "Manutenção de cílios", descricao: "Reposição dos fios (até 21 dias da aplicação).", preco: 100, duracao: 90 },
-  { nome: "Design de sobrancelha", descricao: "Design personalizado conforme o formato do rosto.", preco: 35, duracao: 30 },
-  { nome: "Design com henna", descricao: "Design + henna para preencher falhas.", preco: 50, duracao: 45 },
-  { nome: "Brow lamination", descricao: "Fios alinhados e sobrancelha mais cheia.", preco: 120, duracao: 60 },
+  { categoria: "Cílios", nome: "Fio a fio", descricao: "Efeito natural, realça o olhar sem pesar.", preco: 150, duracao: 120 },
+  { categoria: "Cílios", nome: "Volume russo", descricao: "Mais densidade e um olhar marcante.", preco: 190, duracao: 150 },
+  { categoria: "Cílios", nome: "Manutenção de cílios", descricao: "Reposição dos fios em até 21 dias da aplicação.", preco: 100, duracao: 90 },
+  { categoria: "Sobrancelhas", nome: "Design personalizado", descricao: "Desenhado conforme o formato do seu rosto.", preco: 35, duracao: 30 },
+  { categoria: "Sobrancelhas", nome: "Design com henna", descricao: "Preenche falhas e define o formato.", preco: 50, duracao: 45 },
+  { categoria: "Sobrancelhas", nome: "Brow lamination", descricao: "Fios alinhados e sobrancelha mais cheia.", preco: 120, duracao: 60 },
 ];

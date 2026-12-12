@@ -1,31 +1,39 @@
 import { NEGOCIO } from "./config.js";
-import { store, DEMO, carregarConfig, horariosLivres, hhmmToMin, minToHhmm, arred, dataISO, brl, fmtDur, semearExemplos } from "./db.js";
+import { store, DEMO, carregarConfig, hhmmToMin, minToHhmm, arred, dataISO, brl, fmtDur, semearExemplos } from "./db.js";
+import { $, esc, fotoHTML, agrupar, categoriaDe } from "./ui.js";
 
-const $ = (s) => document.querySelector(s);
-const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const NOMES_DIA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 const S = { aba: "agenda", data: dataISO(new Date()), config: null, servicos: [] };
 if (DEMO) $("#demo").hidden = false;
 
-const fmtLonga = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" }); };
-const somaDias = (iso, n) => { const [y, m, d] = iso.split("-").map(Number); return dataISO(new Date(y, m - 1, d + n)); };
-const soNum = (t) => t.replace(/\D/g, "");
+const isoParaData = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
+const somaDias = (iso, n) => { const d = isoParaData(iso); d.setDate(d.getDate() + n); return dataISO(d); };
+const soNum = (t) => String(t || "").replace(/\D/g, "");
+const whatsCliente = (fone) => { const n = soNum(fone); return n.length >= 10 ? `https://wa.me/${n.startsWith("55") ? n : "55" + n}` : null; };
+function rotuloDia(iso) {
+  const dif = Math.round((isoParaData(iso) - isoParaData(dataISO(new Date()))) / 864e5);
+  return dif === 0 ? "Hoje" : dif === 1 ? "Amanhã" : dif === -1 ? "Ontem" : String(isoParaData(iso).getFullYear());
+}
 
 /* ------------------------------ Login ------------------------------ */
 let avisoLogin = "";
 function telaLogin(erro = avisoLogin, emailAnterior = "") {
   avisoLogin = "";
   $("#app").innerHTML = `
-    <form class="box" id="form-login" style="margin-top:28px">
-      <h3>Entrar</h3>
-      <label class="campo" for="em">E-mail</label><input type="email" id="em" autocomplete="username" required>
-      <label class="campo" for="pw">Senha</label><input type="password" id="pw" autocomplete="current-password" required>
-      <div class="msg-erro" id="erro-login"></div>
-      <button class="btn" type="submit" id="ok" style="margin-top:14px;width:100%">Entrar</button>
-    </form>`;
+    <header class="hero" style="padding-bottom:30px">
+      <div class="mono">${esc(NEGOCIO.iniciais)}</div>
+      <h1 class="disp">Painel</h1><div class="cap">${esc(NEGOCIO.nomeCurto)}</div>
+    </header>
+    <div class="wrap">
+      <form class="card" id="form-login">
+        <label class="campo" for="em" style="margin-top:0">E-mail</label><input type="email" id="em" autocomplete="username" required>
+        <label class="campo" for="pw">Senha</label><input type="password" id="pw" autocomplete="current-password" required>
+        <div class="msg-erro" id="erro-login"></div>
+        <button class="btn bloco" type="submit" id="ok" style="margin-top:14px">Entrar</button>
+      </form>
+    </div>`;
   $("#erro-login").textContent = erro;
   if (emailAnterior) $("#em").value = emailAnterior;
-  // <form> + submit: o Enter funciona sozinho, sem interceptar o teclado
   $("#form-login").addEventListener("submit", async (e) => {
     e.preventDefault();
     const email = $("#em").value.trim();
@@ -33,10 +41,9 @@ function telaLogin(erro = avisoLogin, emailAnterior = "") {
     try { await store.login(email, $("#pw").value); }
     catch (err) {
       console.error(err);
-      const msg = /confirm/i.test(err?.message || "") ? "E-mail ainda não confirmado no Supabase (marque Auto Confirm)."
-        : /fetch|network/i.test(err?.message || "") ? "Sem conexão com o servidor. Tente de novo."
-        : "E-mail ou senha incorretos.";
-      telaLogin(msg, email);
+      const m = err?.message || "";
+      telaLogin(/confirm/i.test(m) ? "E-mail ainda não confirmado no Supabase (marque Auto Confirm)."
+        : /fetch|network/i.test(m) ? "Sem conexão com o servidor. Tente de novo." : "E-mail ou senha incorretos.", email);
       $("#pw").focus();
     }
   });
@@ -48,200 +55,231 @@ async function iniciar() {
   desenhar();
 }
 function desenhar() {
+  const titulos = { agenda: "Sua agenda", servicos: "Seus serviços", horarios: "Seus horários" };
   $("#app").innerHTML = `
-    <div class="tabs">
-      ${["agenda", "servicos", "horarios"].map((a) => `<button class="tab ${S.aba === a ? "on" : ""}" data-a="${a}">${{ agenda: "📅 Agenda", servicos: "💅 Serviços", horarios: "⏰ Horários" }[a]}</button>`).join("")}
-      <button class="tab" id="sair" style="margin-left:auto">Sair</button>
-    </div><div id="conteudo"></div>`;
-  document.querySelectorAll(".tab[data-a]").forEach((b) => b.onclick = () => { S.aba = b.dataset.a; desenhar(); });
-  $("#sair").onclick = () => DEMO ? location.href = "index.html" : store.logout();
+    <div class="adm-h"><div><div class="cap">Olá, ${esc(NEGOCIO.nomeCurto.split(" ")[0])}</div><div class="disp">${titulos[S.aba]}</div></div>
+      <button class="avatar" id="sair" title="Sair">${esc(NEGOCIO.nomeCurto.charAt(0))}</button></div>
+    <nav class="tabs">${["agenda", "servicos", "horarios"].map((a) =>
+      `<button class="tab ${S.aba === a ? "on" : ""}" data-a="${a}">${{ agenda: "Agenda", servicos: "Serviços", horarios: "Horários" }[a]}</button>`).join("")}</nav>
+    <div class="wrap" id="conteudo"></div>`;
+  document.querySelectorAll(".tab").forEach((b) => b.onclick = () => { S.aba = b.dataset.a; desenhar(); });
+  $("#sair").onclick = () => { if (DEMO) location.href = "index.html"; else if (confirm("Sair do painel?")) store.logout(); };
   ({ agenda: abaAgenda, servicos: abaServicos, horarios: abaHorarios })[S.aba]();
 }
 
-/* ------------------------------ Aba Agenda ------------------------------ */
+/* ------------------------------ Agenda ------------------------------ */
 async function abaAgenda() {
   const c = $("#conteudo");
+  const t0 = isoParaData(S.data).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "short" }).replace(".", "").replace("-feira", "");
+  const titulo = t0.charAt(0).toUpperCase() + t0.slice(1);
   c.innerHTML = `
-    <div class="navdia"><button id="ant">‹</button><h2>${fmtLonga(S.data)}</h2><button id="prox">›</button></div>
-    <div style="display:flex;gap:8px;margin-bottom:14px"><input type="date" id="pular" value="${S.data}"><button class="btn sec peq" id="hoje">Hoje</button></div>
-    <div id="lista"><div class="vazio">Carregando…</div></div>`;
+    <div class="dnav"><button class="circulo" id="ant" aria-label="Dia anterior">‹</button>
+      <div class="centro"><div class="disp">${titulo}</div><div class="cap" style="font-size:10px;margin-top:2px">${rotuloDia(S.data)} · trocar data</div>
+        <input type="date" id="pular" value="${S.data}" aria-label="Escolher data"></div>
+      <button class="circulo" id="prox" aria-label="Próximo dia">›</button></div>
+    <div id="lista"><div class="vazio">Carregando…</div></div>
+    ${S.data !== dataISO(new Date()) ? `<div style="text-align:center;margin-top:14px"><button class="link" id="hoje">Voltar para hoje</button></div>` : ""}`;
   $("#ant").onclick = () => { S.data = somaDias(S.data, -1); abaAgenda(); };
   $("#prox").onclick = () => { S.data = somaDias(S.data, 1); abaAgenda(); };
-  $("#hoje").onclick = () => { S.data = dataISO(new Date()); abaAgenda(); };
+  $("#hoje")?.addEventListener("click", () => { S.data = dataISO(new Date()); abaAgenda(); });
   $("#pular").onchange = (e) => { if (e.target.value) { S.data = e.target.value; abaAgenda(); } };
 
-  const ags = await store.listAgenda(S.data);
-  const [y, m, d] = S.data.split("-").map(Number);
-  const faixas = (S.config.horarios[new Date(y, m - 1, d).getDay()] || []).map(([a, b]) => [hhmmToMin(a), hhmmToMin(b)]);
-  const fechado = S.config.diasFechados.includes(S.data) || !faixas.length;
-  let html = "";
+  let ags;
+  try { ags = await store.listAgenda(S.data); }
+  catch (e) { console.error(e); $("#lista").innerHTML = `<div class="vazio">Erro ao carregar a agenda. Atualize a página.</div>`; return; }
 
-  if (fechado) html += `<div class="vazio" style="margin-bottom:10px">Sem expediente neste dia${S.config.diasFechados.includes(S.data) ? " (dia marcado como folga)" : ""}.</div>`;
-
-  // monta linha do tempo: agendamentos + intervalos livres dentro do expediente
+  const faixas = (S.config.horarios[isoParaData(S.data).getDay()] || []).map(([a, b]) => [hhmmToMin(a), hhmmToMin(b)]);
+  const folga = S.config.diasFechados.includes(S.data);
+  const fechado = folga || !faixas.length;
   const itens = ags.map((a) => ({ t: "ag", ini: a.inicio, fim: a.fim, a }));
   for (const [ini, fim] of fechado ? [] : faixas) {
     let cur = ini;
-    for (const a of ags.filter((x) => x.fim > ini && x.inicio < fim).sort((p, q) => p.inicio - q.inicio)) {
+    for (const a of ags.filter((x) => x.fim > ini && x.inicio < fim)) {
       if (a.inicio > cur) itens.push({ t: "livre", ini: cur, fim: a.inicio });
       cur = Math.max(cur, a.fim);
     }
     if (cur < fim) itens.push({ t: "livre", ini: cur, fim });
   }
-  itens.sort((p, q) => p.ini - q.ini);
-
-  html += itens.map((it, i) => it.t === "livre"
-    ? `<div class="slot livre"><span class="h">${minToHhmm(it.ini)} – ${minToHhmm(it.fim)}</span><span>Livre (${fmtDur(it.fim - it.ini)})</span>
-         <button class="btn peq sec" data-novo="${i}">+ Agendar</button></div>`
-    : `<div class="slot ocup"><span class="h">${minToHhmm(it.ini)} – ${minToHhmm(it.fim)}</span>
-         <div class="corpo"><b>${esc(it.a.nome)}</b><small>${it.a.servicos.map(esc).join(" + ")} · ${brl(it.a.total)}</small>
-         ${it.a.obs ? `<small>📝 ${esc(it.a.obs)}</small>` : ""}${it.a.origem === "manual" ? `<small>(lançado pela Ana)</small>` : ""}
-         <div class="acoes"><a class="btn peq sec" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/55${soNum(it.a.fone).replace(/^55/, "")}">WhatsApp</a>
-         <button class="btn peq perigo" data-canc="${i}">Cancelar</button></div></div></div>`).join("");
-  if (!itens.length && !fechado) html += `<div class="vazio">Nada por aqui.</div>`;
-  $("#lista").innerHTML = html;
-
+  itens.sort((p, q) => p.ini - q.ini || (p.t === "ag" ? -1 : 1));
+  const livres = itens.filter((i) => i.t === "livre").reduce((s, i) => s + i.fim - i.ini, 0);
   const total = ags.reduce((s, a) => s + Number(a.total), 0);
-  if (ags.length) $("#lista").insertAdjacentHTML("afterbegin", `<div class="box"><b>${ags.length}</b> atendimento(s) · previsão <b>${brl(total)}</b></div>`);
+
+  let html = `<div class="stats">
+      <div class="stat"><b>${ags.length}</b><small>${ags.length === 1 ? "cliente" : "clientes"}</small></div>
+      <div class="stat"><b>${brl(total).replace(",00", "")}</b><small>previsto</small></div>
+      <div class="stat"><b>${livres ? fmtDur(livres) : "—"}</b><small>livres</small></div></div>`;
+  if (fechado) html += `<div class="vazio" style="margin-bottom:12px">${folga ? "Dia marcado como folga." : "Sem expediente neste dia."}</div>`;
+  if (itens.length) html += `<div class="tl">` + itens.map((it, i) => it.t === "livre"
+    ? `<div class="h">${minToHhmm(it.ini)}</div><div class="livre"><span>Livre · ${minToHhmm(it.ini)} – ${minToHhmm(it.fim)}</span><button data-novo="${i}">+ Agendar</button></div>`
+    : `<div class="h">${minToHhmm(it.ini)}</div><div class="ap"><b>${esc(it.a.nome)}</b>
+        <small>${it.a.servicos.map(esc).join(" + ")} · ${brl(it.a.total)}</small>
+        <small>${minToHhmm(it.a.inicio)} – ${minToHhmm(it.a.fim)}${it.a.origem === "manual" ? " · lançado por você" : ""}</small>
+        ${it.a.obs ? `<small>“${esc(it.a.obs)}”</small>` : ""}
+        <div class="acts">${whatsCliente(it.a.fone) ? `<a href="${whatsCliente(it.a.fone)}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
+          <button class="canc" data-canc="${i}">Cancelar</button></div></div>`).join("") + `</div>`;
+  else if (!fechado) html += `<div class="vazio">Nenhum horário neste dia.</div>`;
+  $("#lista").innerHTML = html;
 
   $("#lista").querySelectorAll("[data-canc]").forEach((b) => b.onclick = async () => {
     const a = itens[b.dataset.canc].a;
-    if (!confirm(`Cancelar o horário de ${a.nome} às ${minToHhmm(a.inicio)}? O horário volta a ficar livre.`)) return;
-    await store.cancelar(a); abaAgenda();
+    if (!confirm(`Cancelar o horário de ${a.nome} às ${minToHhmm(a.inicio)}?\nO horário volta a ficar livre no site.`)) return;
+    try { await store.cancelar(a); abaAgenda(); } catch (e) { console.error(e); alert("Não foi possível cancelar. Tente de novo."); }
   });
-  $("#lista").querySelectorAll("[data-novo]").forEach((b) => b.onclick = () => {
-    const it = itens[b.dataset.novo]; dialogoManual(it.ini, it.fim);
-  });
+  $("#lista").querySelectorAll("[data-novo]").forEach((b) => b.onclick = () => { const it = itens[b.dataset.novo]; dialogoManual(it.ini, it.fim); });
+}
+
+function abrirDialogo(html) {
+  const f = document.createElement("div"); f.className = "dialog-fundo";
+  f.innerHTML = `<div class="dialog" role="dialog" aria-modal="true">${html}</div>`;
+  f.addEventListener("click", (e) => { if (e.target === f) f.remove(); });
+  document.body.appendChild(f);
+  return f;
 }
 
 function dialogoManual(ini, fim) {
   if (!S.servicos.length) return alert("Cadastre ao menos um serviço antes.");
-  const f = document.createElement("div"); f.className = "dialog-fundo";
-  f.innerHTML = `<div class="dialog"><h3>Agendar manualmente</h3><div class="dica">${fmtLonga(S.data)} · livre das ${minToHhmm(ini)} às ${minToHhmm(fim)}</div>
+  const f = abrirDialogo(`<h3>Agendar cliente</h3>
+    <div class="dica">${isoParaData(S.data).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })} · livre das ${minToHhmm(ini)} às ${minToHhmm(fim)}</div>
     <label class="campo">Serviço(s)</label>
-    ${S.servicos.map((s) => `<label style="display:flex;gap:8px;padding:4px 0"><input type="checkbox" value="${s.id}"> ${esc(s.nome)} <small style="margin-left:auto;color:var(--suave)">${fmtDur(s.duracao)}</small></label>`).join("")}
-    <div class="row2"><div><label class="campo">Início</label><input type="time" id="mi" step="900" value="${minToHhmm(ini)}"></div>
-    <div><label class="campo">Valor (R$)</label><input type="number" id="mv" min="0" step="0.01"></div></div>
-    <label class="campo">Cliente</label><input type="text" id="mn"><label class="campo">WhatsApp</label><input type="tel" id="mf">
+    ${S.servicos.map((s) => `<label class="opcao"><input type="checkbox" value="${s.id}"> ${esc(s.nome)} <small>${fmtDur(Number(s.duracao))}</small></label>`).join("")}
+    <div class="row2"><div><label class="campo" for="mi">Início</label><input type="time" id="mi" step="900" value="${minToHhmm(ini)}"></div>
+      <div><label class="campo" for="mv">Valor (R$)</label><input type="number" id="mv" min="0" step="0.01" inputmode="decimal"></div></div>
+    <label class="campo" for="mn">Cliente</label><input type="text" id="mn" maxlength="80">
+    <label class="campo" for="mf">WhatsApp</label><input type="tel" id="mf" maxlength="20" inputmode="tel">
     <div class="msg-erro" id="me"></div>
-    <div class="rodape"><button class="btn sec peq" id="mc">Fechar</button><button class="btn peq" id="ms">Salvar</button></div></div>`;
-  document.body.appendChild(f);
+    <div class="rodape-d"><button class="btn sec" id="mc">Fechar</button><button class="btn" id="ms">Salvar</button></div>`);
   const cks = [...f.querySelectorAll("input[type=checkbox]")];
-  cks.forEach((k) => k.onchange = () => { $("#mv").value = S.servicos.filter((s) => cks.find((c) => c.value === s.id).checked).reduce((a, s) => a + Number(s.preco), 0); });
-  $("#mc").onclick = () => f.remove();
-  $("#ms").onclick = async () => {
-    const esc_ = S.servicos.filter((s) => cks.find((c) => c.value === s.id).checked);
-    const inicio = hhmmToMin($("#mi").value || "00:00"), dur = arred(esc_.reduce((a, s) => a + Number(s.duracao), 0));
-    if (!esc_.length || !$("#mn").value.trim()) return ($("#me").textContent = "Escolha o serviço e informe o nome.");
+  const marcados = () => S.servicos.filter((s) => cks.find((c) => c.value === s.id).checked);
+  cks.forEach((k) => k.onchange = () => { f.querySelector("#mv").value = marcados().reduce((a, s) => a + Number(s.preco), 0); });
+  f.querySelector("#mc").onclick = () => f.remove();
+  f.querySelector("#ms").onclick = async () => {
+    const sel = marcados(), nome = f.querySelector("#mn").value.trim();
+    const inicio = hhmmToMin(f.querySelector("#mi").value || "00:00"), dur = arred(sel.reduce((a, s) => a + Number(s.duracao), 0));
+    if (!sel.length || !nome) { f.querySelector("#me").textContent = "Escolha o serviço e informe o nome."; return; }
     try {
-      await store.agendar({ data: S.data, inicio, fim: inicio + dur, duracao: dur, servicos: esc_.map((s) => s.nome), servicoIds: esc_.map((s) => s.id),
-        total: Number($("#mv").value || 0), nome: $("#mn").value.trim(), fone: $("#mf").value.trim() || "0000000000", obs: "", origem: "manual" });
+      await store.agendar({ data: S.data, inicio, fim: inicio + dur, duracao: dur, servicos: sel.map((s) => s.nome), servicoIds: sel.map((s) => s.id),
+        total: Number(f.querySelector("#mv").value || 0), nome, fone: f.querySelector("#mf").value.trim() || "-", obs: "", origem: "manual" });
       f.remove(); abaAgenda();
-    } catch (e) { $("#me").textContent = e.message === "ocupado" ? "Esse intervalo já está ocupado (a duração não cabe)." : "Erro ao salvar."; }
+    } catch (e) { f.querySelector("#me").textContent = e.message === "ocupado" ? "Esse intervalo já está ocupado (a duração não cabe)." : "Erro ao salvar."; }
   };
 }
 
-/* ------------------------------ Aba Serviços ------------------------------ */
+/* ------------------------------ Serviços ------------------------------ */
 async function abaServicos() {
-  S.servicos = await store.listServicos();
+  try { S.servicos = await store.listServicos(); } catch (e) { console.error(e); }
   const c = $("#conteudo");
-  c.innerHTML = `<button class="btn" id="novo" style="width:100%;margin-bottom:12px">+ Novo procedimento</button>
-    ${S.servicos.length ? S.servicos.map((s) => `
-      <div class="linha-serv"><div class="mini" style="${s.foto ? `background-image:url('${s.foto}')` : ""}">${s.foto ? "" : "✨"}</div>
-        <div class="t"><b>${esc(s.nome)}</b><br><small>${brl(s.preco)} · ${fmtDur(s.duracao)}</small></div>
-        <button class="btn sec peq" data-ed="${s.id}">Editar</button></div>`).join("")
-      : `<div class="vazio">Nenhum serviço ainda.<br><br><button class="btn sec peq" id="ex">Carregar exemplos (cílios e sobrancelhas)</button></div>`}`;
+  const grupos = agrupar(S.servicos);
+  c.innerHTML = `<button class="btn bloco" id="novo" style="margin:18px 0 4px">+ Novo procedimento</button>
+    ${S.servicos.length ? [...grupos].map(([cat, lista]) => `<h2 class="sec disp">${esc(cat)} <small>${lista.length}</small></h2>` +
+      lista.map((s) => `<div class="linha-serv">${fotoHTML(s)}
+        <div class="t"><b style="font-weight:500">${esc(s.nome)}</b><br><small>${brl(s.preco)} · ${fmtDur(Number(s.duracao))}</small></div>
+        <button class="btn sec peq" data-ed="${s.id}">Editar</button></div>`).join("")).join("")
+    : `<div class="vazio" style="margin-top:14px">Nenhum serviço ainda.<br><br><button class="btn sec peq" id="ex">Carregar exemplos de cílios e sobrancelhas</button></div>`}`;
   $("#novo").onclick = () => dialogoServico();
-  $("#ex")?.addEventListener("click", async () => { await semearExemplos(); abaServicos(); });
+  $("#ex")?.addEventListener("click", async (e) => { e.target.disabled = true; e.target.textContent = "Carregando…"; await semearExemplos(); abaServicos(); });
   c.querySelectorAll("[data-ed]").forEach((b) => b.onclick = () => dialogoServico(S.servicos.find((s) => s.id === b.dataset.ed)));
 }
 
-function redimensionar(file, max = 700) {
+function redimensionar(file, max = 800) {
   return new Promise((res, rej) => {
     const img = new Image(), url = URL.createObjectURL(file);
     img.onload = () => {
       const k = Math.min(1, max / Math.max(img.width, img.height));
-      const cv = document.createElement("canvas"); cv.width = img.width * k; cv.height = img.height * k;
+      const cv = document.createElement("canvas"); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
       cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
-      URL.revokeObjectURL(url); res(cv.toDataURL("image/jpeg", 0.75));
+      URL.revokeObjectURL(url); res(cv.toDataURL("image/jpeg", 0.78));
     };
     img.onerror = rej; img.src = url;
   });
 }
 
 function dialogoServico(s = {}) {
-  const f = document.createElement("div"); f.className = "dialog-fundo";
   let foto = s.foto || "";
-  f.innerHTML = `<div class="dialog"><h3>${s.id ? "Editar" : "Novo"} procedimento</h3>
-    <label class="campo">Nome</label><input type="text" id="sn" maxlength="80" value="${esc(s.nome || "")}">
-    <label class="campo">Descrição</label><textarea id="sd" rows="2" maxlength="200">${esc(s.descricao || "")}</textarea>
-    <div class="row2"><div><label class="campo">Preço (R$)</label><input type="number" id="sp" min="0" step="0.01" value="${s.preco ?? ""}"></div>
-    <div><label class="campo">Duração (min)</label><input type="number" id="su" min="15" step="15" value="${s.duracao ?? ""}"></div></div>
-    <div class="dica">Para sobrancelha de 15 a 30 min, use o tempo máximo (30) para não ficar apertado. Múltiplos de 15.</div>
-    <label class="campo">Foto</label><input type="file" id="sf" accept="image/*">
+  const cats = [...new Set(["Cílios", "Sobrancelhas", ...S.servicos.map(categoriaDe)])];
+  const f = abrirDialogo(`<h3>${s.id ? "Editar" : "Novo"} procedimento</h3>
+    <label class="campo" for="sc">Categoria</label>
+    <input type="text" id="sc" list="cats" maxlength="40" value="${esc(s.id ? categoriaDe(s) : "")}" placeholder="Cílios, Sobrancelhas…">
+    <datalist id="cats">${cats.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
+    <label class="campo" for="sn">Nome</label><input type="text" id="sn" maxlength="80" value="${esc(s.nome || "")}">
+    <label class="campo" for="sd">Descrição curta</label><textarea id="sd" rows="2" maxlength="200">${esc(s.descricao || "")}</textarea>
+    <div class="row2"><div><label class="campo" for="sp">Preço (R$)</label><input type="number" id="sp" min="0" step="0.01" inputmode="decimal" value="${s.preco ?? ""}"></div>
+      <div><label class="campo" for="su">Duração (min)</label><input type="number" id="su" min="15" step="15" inputmode="numeric" value="${s.duracao ?? ""}"></div></div>
+    <div class="dica">Use múltiplos de 15. Se varia (ex.: 15 a 30 min), coloque o tempo maior.</div>
+    <label class="campo">Foto</label>
+    <label class="btn sec bloco" for="sf" style="cursor:pointer">📷 ${foto ? "Trocar foto" : "Escolher foto"}</label>
+    <input type="file" id="sf" accept="image/*" hidden>
     <div class="preview-foto" id="pv" style="${foto ? `background-image:url('${foto}')` : "display:none"}"></div>
+    ${foto ? `<button class="link" id="rf">Remover foto</button>` : ""}
     <div class="msg-erro" id="se"></div>
-    <div class="rodape">${s.id ? `<button class="btn perigo peq" id="sx" style="margin-right:auto">Excluir</button>` : ""}
-      <button class="btn sec peq" id="sc">Fechar</button><button class="btn peq" id="ss">Salvar</button></div></div>`;
-  document.body.appendChild(f);
-  $("#sf").onchange = async (e) => {
+    <div class="rodape-d">${s.id ? `<button class="btn perigo" id="sx" style="margin-right:auto">Excluir</button>` : ""}
+      <button class="btn sec" id="sfe">Fechar</button><button class="btn" id="ss">Salvar</button></div>`);
+  const q = (sel) => f.querySelector(sel);
+  q("#sf").onchange = async (e) => {
     if (!e.target.files[0]) return;
-    foto = await redimensionar(e.target.files[0]);
-    $("#pv").style.cssText = `background-image:url('${foto}')`;
+    try { foto = await redimensionar(e.target.files[0]); q("#pv").style.cssText = `background-image:url('${foto}')`; }
+    catch { q("#se").textContent = "Não consegui ler essa imagem. Tente outra (JPG ou PNG)."; }
   };
-  $("#sc").onclick = () => f.remove();
-  $("#sx")?.addEventListener("click", async () => {
-    if (confirm(`Excluir "${s.nome}"? Agendamentos já feitos não são afetados.`)) { await store.deleteServico(s.id); f.remove(); abaServicos(); }
+  q("#rf")?.addEventListener("click", () => { foto = ""; q("#pv").style.display = "none"; q("#rf").remove(); });
+  q("#sfe").onclick = () => f.remove();
+  q("#sx")?.addEventListener("click", async () => {
+    if (!confirm(`Excluir "${s.nome}"?\nAgendamentos já feitos não são afetados.`)) return;
+    try { await store.deleteServico(s.id); f.remove(); abaServicos(); } catch (e) { console.error(e); q("#se").textContent = "Erro ao excluir."; }
   });
-  $("#ss").onclick = async () => {
-    const nome = $("#sn").value.trim(), preco = Number($("#sp").value), duracao = Number($("#su").value);
-    if (!nome || !(duracao >= 15) || !(preco >= 0) || $("#sp").value === "") return ($("#se").textContent = "Preencha nome, preço e duração (mínimo 15 min).");
-    await store.saveServico({ ...s, nome, descricao: $("#sd").value.trim(), preco, duracao: arred(duracao), foto });
-    f.remove(); abaServicos();
+  q("#ss").onclick = async () => {
+    const nome = q("#sn").value.trim(), preco = Number(q("#sp").value), duracao = Number(q("#su").value);
+    if (!nome || q("#sp").value === "" || !(preco >= 0) || !(duracao >= 15)) { q("#se").textContent = "Preencha nome, preço e duração (mínimo 15 min)."; return; }
+    q("#ss").disabled = true; q("#ss").textContent = "Salvando…";
+    try {
+      await store.saveServico({ ...s, categoria: q("#sc").value.trim(), nome, descricao: q("#sd").value.trim(), preco, duracao: arred(duracao), foto });
+      f.remove(); abaServicos();
+    } catch (e) { console.error(e); q("#se").textContent = "Erro ao salvar. Se a foto for muito grande, tente outra."; q("#ss").disabled = false; q("#ss").textContent = "Salvar"; }
   };
 }
 
-/* ------------------------------ Aba Horários ------------------------------ */
+/* ------------------------------ Horários ------------------------------ */
+const linhaFaixa = ([a, b]) => `<div class="faixa"><input type="time" value="${a}" step="900" aria-label="Início"><span class="muted">até</span><input type="time" value="${b}" step="900" aria-label="Fim"><button title="Remover faixa" aria-label="Remover faixa">✕</button></div>`;
+
 function abaHorarios() {
   const cfg = S.config;
   const c = $("#conteudo");
-  c.innerHTML = `<h3 style="margin-bottom:6px">Expediente semanal</h3>
-    ${NOMES_DIA.map((n, i) => `<div class="box"><b>${n}</b> <button class="btn sec peq" data-add="${i}" style="float:right">+ faixa</button>
-      <div id="fx${i}">${(cfg.horarios[i] || []).map((fx) => linhaFaixa(fx)).join("") || `<div class="dica">Fechado</div>`}</div></div>`).join("")}
-    <div class="box"><div class="row2">
-      <div><label class="campo">Oferecer horários a cada</label><select id="cp">${[15, 30, 60].map((v) => `<option value="${v}" ${cfg.passo === v ? "selected" : ""}>${v} min</option>`).join("")}</select></div>
-      <div><label class="campo">Antecedência mínima (h)</label><input type="number" id="ca" min="0" value="${cfg.antecedenciaH}"></div></div>
-      <label class="campo">Aceitar agendamentos até (dias à frente)</label><input type="number" id="cd" min="1" max="365" value="${cfg.diasAFrente}"></div>
-    <div class="box"><b>Folgas / dias sem atendimento</b>
-      <div style="display:flex;gap:8px;margin-top:8px"><input type="date" id="nf"><button class="btn sec peq" id="af">Adicionar</button></div>
-      <div id="folgas" style="margin-top:8px"></div></div>
-    <button class="btn" id="salvar" style="width:100%">Salvar horários</button><div class="dica" id="ok" style="text-align:center;margin-top:8px"></div>`;
-
   const folgas = [...cfg.diasFechados];
+  c.innerHTML = `<h2 class="sec disp">Expediente</h2>
+    ${[1, 2, 3, 4, 5, 6, 0].map((i) => `<div class="dia-semana"><div class="cab"><b>${NOMES_DIA[i]}</b><button class="btn sec peq" data-add="${i}">+ faixa</button></div>
+      <div id="fx${i}">${(cfg.horarios[i] || []).map(linhaFaixa).join("") || `<div class="dica">Fechado</div>`}</div></div>`).join("")}
+    <h2 class="sec disp">Regras</h2>
+    <div class="card"><div class="row2">
+      <div><label class="campo" for="cp" style="margin-top:0">Horários a cada</label><select id="cp">${[15, 30, 60].map((v) => `<option value="${v}" ${cfg.passo === v ? "selected" : ""}>${v} min</option>`).join("")}</select></div>
+      <div><label class="campo" for="ca" style="margin-top:0">Antecedência (horas)</label><input type="number" id="ca" min="0" value="${cfg.antecedenciaH}"></div></div>
+      <label class="campo" for="cd">Agenda aberta até (dias à frente)</label><input type="number" id="cd" min="1" max="365" value="${cfg.diasAFrente}"></div>
+    <h2 class="sec disp">Folgas e feriados</h2>
+    <div class="card"><div style="display:flex;gap:8px"><input type="date" id="nf"><button class="btn sec" id="af">Adicionar</button></div>
+      <div id="folgas" style="margin-top:10px"></div></div>
+    <button class="btn bloco" id="salvar" style="margin-top:18px">Salvar horários</button><div class="salvo" id="ok"></div>`;
+
   const desenharFolgas = () => {
-    $("#folgas").innerHTML = folgas.sort().map((d) => `<span class="dica" style="display:inline-block;background:var(--rosa-claro);padding:4px 10px;border-radius:99px;margin:2px">${d.split("-").reverse().join("/")} <a href="#" data-r="${d}" style="color:var(--erro)">✕</a></span>`).join("") || `<span class="dica">Nenhuma</span>`;
-    $("#folgas").querySelectorAll("[data-r]").forEach((a) => a.onclick = (e) => { e.preventDefault(); folgas.splice(folgas.indexOf(a.dataset.r), 1); desenharFolgas(); });
+    const futuras = folgas.sort();
+    $("#folgas").innerHTML = futuras.map((d) => `<span class="tag-folga">${d.split("-").reverse().join("/")} <button data-r="${d}" aria-label="Remover">✕</button></span>`).join("") || `<span class="dica">Nenhuma folga marcada.</span>`;
+    $("#folgas").querySelectorAll("[data-r]").forEach((a) => a.onclick = () => { folgas.splice(folgas.indexOf(a.dataset.r), 1); desenharFolgas(); });
   };
   desenharFolgas();
   $("#af").onclick = () => { const v = $("#nf").value; if (v && !folgas.includes(v)) { folgas.push(v); desenharFolgas(); } };
-
+  const ligarRemover = () => c.querySelectorAll(".faixa button").forEach((b) => b.onclick = () => b.parentElement.remove());
   c.querySelectorAll("[data-add]").forEach((b) => b.onclick = () => {
     const alvo = $("#fx" + b.dataset.add); alvo.querySelector(".dica")?.remove();
     alvo.insertAdjacentHTML("beforeend", linhaFaixa(["09:00", "18:00"])); ligarRemover();
   });
-  const ligarRemover = () => c.querySelectorAll(".faixa button").forEach((b) => b.onclick = () => b.parentElement.remove());
   ligarRemover();
-
   $("#salvar").onclick = async () => {
     const horarios = {};
     for (let i = 0; i < 7; i++)
-      horarios[i] = [...$("#fx" + i).querySelectorAll(".faixa")].map((l) => [l.children[0].value, l.children[1].value]).filter(([a, b]) => a && b && a < b);
-    S.config = { passo: Number($("#cp").value), antecedenciaH: Number($("#ca").value || 0), diasAFrente: Number($("#cd").value || 45), horarios, diasFechados: folgas };
-    await store.saveConfig(S.config);
-    $("#ok").textContent = "✓ Salvo!";
+      horarios[i] = [...$("#fx" + i).querySelectorAll(".faixa")].map((l) => [l.children[0].value, l.children[2].value]).filter(([a, b]) => a && b && a < b);
+    const novo = { passo: Number($("#cp").value), antecedenciaH: Number($("#ca").value || 0), diasAFrente: Number($("#cd").value || 45), horarios, diasFechados: folgas };
+    $("#salvar").disabled = true;
+    try { await store.saveConfig(novo); S.config = novo; $("#ok").textContent = "✓ Horários salvos"; }
+    catch (e) { console.error(e); $("#ok").textContent = "Erro ao salvar. Tente de novo."; }
+    $("#salvar").disabled = false;
   };
 }
-const linhaFaixa = ([a, b]) => `<div class="faixa"><input type="time" value="${a}"><span>até</span><input type="time" value="${b}"><button class="btn perigo peq" title="remover">✕</button></div>`;
 
 /* ------------------------------ Início ------------------------------ */
 store.onAuth(async (user) => {
@@ -254,6 +292,6 @@ store.onAuth(async (user) => {
     await iniciar();
   } catch (e) {
     console.error(e);
-    $("#app").innerHTML = `<div class="vazio">Erro de conexão com o banco. Atualize a página.</div>`;
+    $("#app").innerHTML = `<div class="wrap" style="margin-top:40px"><div class="vazio">Erro de conexão com o banco. Atualize a página.</div></div>`;
   }
 });

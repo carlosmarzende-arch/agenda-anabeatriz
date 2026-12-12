@@ -28,6 +28,8 @@ create table if not exists public.servicos (
   foto      text not null default '',            -- imagem reduzida (data URL)
   ordem     bigint not null default (extract(epoch from now()) * 1000)::bigint
 );
+-- (v2) categoria do serviço: "Cílios", "Sobrancelhas"...
+alter table public.servicos add column if not exists categoria text not null default '';
 alter table public.servicos enable row level security;
 drop policy if exists "servicos: todos leem" on public.servicos;
 drop policy if exists "servicos: admin altera" on public.servicos;

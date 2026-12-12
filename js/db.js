@@ -13,13 +13,13 @@ export const fmtDur = (min) => { const h = Math.floor(min / 60), m = min % 60; r
 
 function unidades(inicio, fim) { const r = []; for (let m = inicio; m < fim; m += UNIDADE) r.push(m); return r; }
 
-/* ---------------- Cálculo de horários livres (comum aos dois modos) -------------- */
-export function horariosLivres({ data, duracao, config, ocupados }) {
+/* ---------------- Cálculo de horários (comum aos dois modos) -------------- */
+// Devolve todos os inícios possíveis do dia, marcando quais estão livres.
+export function gradeHorarios({ data, duracao, config, ocupados }) {
   const dur = arred(duracao);
   if (config.diasFechados?.includes(data)) return [];
   const [y, mo, d] = data.split("-").map(Number);
-  const dia = new Date(y, mo - 1, d);
-  const faixas = config.horarios?.[dia.getDay()] || [];
+  const faixas = config.horarios?.[new Date(y, mo - 1, d).getDay()] || [];
   const minimo = Date.now() + (config.antecedenciaH ?? 0) * 3600e3;
   const busy = new Set(ocupados);
   const out = [];
@@ -27,11 +27,12 @@ export function horariosLivres({ data, duracao, config, ocupados }) {
     const a = hhmmToMin(ini), b = hhmmToMin(fim);
     for (let t = a; t + dur <= b; t += config.passo || 30) {
       if (new Date(y, mo - 1, d, 0, t).getTime() < minimo) continue;
-      if (unidades(t, t + dur).every((u) => !busy.has(u))) out.push(t);
+      out.push({ t, livre: unidades(t, t + dur).every((u) => !busy.has(u)) });
     }
   }
   return out;
 }
+export const horariosLivres = (args) => gradeHorarios(args).filter((h) => h.livre).map((h) => h.t);
 
 /* ============================ MODO DEMONSTRAÇÃO ============================ */
 const L = {
@@ -80,9 +81,13 @@ async function criarSupabase() {
     async saveConfig(c) { ok(await sb.from("config").upsert({ id: 1, valor: c })); },
     async listServicos() { return ok(await sb.from("servicos").select("*").order("ordem")); },
     async saveServico(s) {
-      const { id, nome, descricao, preco, duracao, foto } = s;
-      const dados = { nome, descricao: descricao || "", preco, duracao, foto: foto || "" };
-      ok(id ? await sb.from("servicos").update(dados).eq("id", id) : await sb.from("servicos").insert(dados));
+      const { id, nome, descricao, preco, duracao, foto, categoria } = s;
+      const dados = { nome, descricao: descricao || "", preco, duracao, foto: foto || "", categoria: categoria || "" };
+      const gravar = (d) => (id ? sb.from("servicos").update(d).eq("id", id) : sb.from("servicos").insert(d));
+      let r = await gravar(dados);
+      // banco ainda sem a coluna "categoria" (schema antigo): grava sem ela
+      if (r.error && /categoria/i.test(r.error.message)) { const { categoria: _c, ...sem } = dados; r = await gravar(sem); }
+      ok(r);
     },
     async deleteServico(id) { ok(await sb.from("servicos").delete().eq("id", id)); },
     async ocupados(data) {
