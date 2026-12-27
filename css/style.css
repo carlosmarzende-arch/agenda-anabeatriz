@@ -181,3 +181,7 @@ textarea{resize:vertical}
 .opcao input{width:18px;height:18px;accent-color:var(--accent)}
 .opcao small{margin-left:auto;color:var(--muted)}
 .salvo{color:var(--ok);text-align:center;font-size:13px;margin-top:10px;min-height:18px}
+
+/* aviso que só aparece se a página demorar demais para carregar (sem JavaScript) */
+.atraso{opacity:0;visibility:hidden;animation:aparecer .4s 15s forwards}
+@keyframes aparecer{to{opacity:1;visibility:visible}}

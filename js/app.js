@@ -239,13 +239,31 @@ function telaSucesso(ag) {
 }
 
 /* ------------------------------ Início ------------------------------ */
-(async () => {
+// Se o banco não responder em 12 s (ex.: Supabase pausado ou fora do ar),
+// mostra um aviso com o WhatsApp em vez de ficar "Carregando…" para sempre.
+const comLimite = (promessa, ms) => Promise.race([promessa,
+  new Promise((_, rej) => setTimeout(() => rej(new Error("tempo esgotado")), ms))]);
+
+function telaIndisponivel() {
+  barra(false);
+  $("#tela").innerHTML = `<div class="hero">${marca()}</div>
+    <div class="wrap" style="margin-top:22px"><div class="card" style="text-align:center">
+      <p style="font-weight:500">A agenda online está temporariamente indisponível.</p>
+      <p class="dica" style="margin:6px 0 16px">Você pode agendar direto com a Ana pelo WhatsApp 💛</p>
+      ${NEGOCIO.whatsapp ? `<a class="btn bloco" href="${linkWhats("Olá, Ana! Gostaria de agendar um horário 💛")}" target="_blank" rel="noopener">${ICONE.whatsapp.replace("<svg", '<svg width="18" height="18"')} Agendar pelo WhatsApp</a>` : ""}
+      <button class="link" id="tentar" style="margin-top:8px">Tentar de novo</button>
+    </div></div>` + rodape();
+  $("#tentar").onclick = iniciar;
+}
+
+async function iniciar() {
   $("#tela").innerHTML = `<div class="hero">${marca()}</div><div class="wrap" style="margin-top:22px"><div class="vazio">Carregando…</div></div>`;
   try {
-    [estado.config, estado.servicos] = await Promise.all([carregarConfig(), store.listServicos()]);
+    [estado.config, estado.servicos] = await comLimite(Promise.all([carregarConfig(), store.listServicos()]), 12000);
     telaServicos();
   } catch (e) {
     console.error(e);
-    $("#tela").innerHTML = `<div class="wrap" style="margin-top:40px"><div class="vazio">Não foi possível carregar. Atualize a página.</div></div>`;
+    telaIndisponivel();
   }
-})();
+}
+iniciar();

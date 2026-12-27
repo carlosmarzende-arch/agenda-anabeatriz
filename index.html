@@ -15,7 +15,15 @@
 </head>
 <body>
 <div id="demo" class="aviso-demo" hidden>Modo demonstração — os dados ficam só neste navegador.</div>
-<main class="pagina" id="tela" aria-live="polite"></main>
+<main class="pagina" id="tela" aria-live="polite">
+  <!-- conteúdo provisório: o JavaScript substitui ao carregar. Se nada carregar em 15 s, aparece o WhatsApp -->
+  <div class="hero"><h1><img class="logo" src="img/logo.svg" alt="Anna Beatriz Beauty Studio" width="240" height="201"></h1></div>
+  <div class="wrap" style="margin-top:22px"><div class="vazio">Carregando…</div>
+    <div class="atraso card" style="text-align:center;margin-top:12px">
+      <p class="dica" style="margin:0 0 12px">Demorando para carregar? Agende pelo WhatsApp 💛</p>
+      <a class="btn bloco" href="https://wa.me/5562982160946" target="_blank" rel="noopener">Agendar pelo WhatsApp</a>
+    </div></div>
+</main>
 <div class="bar" id="barra" hidden>
   <div><small id="bar-sub"></small><b id="bar-main"></b></div>
   <button class="btn" id="avancar"></button>
