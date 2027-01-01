@@ -13,12 +13,13 @@ export const ICONE = {
 // Categoria do serviço (usa o campo; se vazio, deduz pelo nome)
 export function categoriaDe(s) {
   if (s.categoria) return s.categoria;
-  const n = (s.nome || "").toLowerCase();
+  const n = (s.nome || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/labi|boca|gloss|buco/.test(n)) return "Lábios";
   if (/sobrancel|henna|brow|design/.test(n)) return "Sobrancelhas";
-  if (/c[íi]lio|fio a fio|volume|lash|manuten/.test(n)) return "Cílios";
+  if (/cilio|fio a fio|volume|lash|manuten|efeito|brasileiro|rimel|wispy|fox|sirena|slim|delineado|molhado|boneca|rainha|poderosa|chocolate|mega/.test(n)) return "Cílios";
   return "Outros";
 }
-const ehSobrancelha = (s) => /sobrancel/i.test(categoriaDe(s));
+const ehSobrancelha = (s) => /sobrancel|l[áa]bio/i.test(categoriaDe(s));
 
 // Miniatura: foto se houver, senão ícone delicado
 export function fotoHTML(s, extra = "") {
@@ -27,8 +28,11 @@ export function fotoHTML(s, extra = "") {
     : `<div class="ph ${extra}">${ehSobrancelha(s) ? ICONE.sobrancelha : ICONE.cilios}</div>`;
 }
 
+// Ordem das seções no site: as principais primeiro, depois as outras na ordem em que aparecem
+const ORDEM_CATEGORIAS = ["Cílios", "Sobrancelhas", "Lábios"];
 export function agrupar(servicos) {
   const grupos = new Map();
   for (const s of servicos) { const c = categoriaDe(s); if (!grupos.has(c)) grupos.set(c, []); grupos.get(c).push(s); }
-  return grupos;
+  const pos = (c) => { const i = ORDEM_CATEGORIAS.indexOf(c); return i < 0 ? 99 : i; };
+  return new Map([...grupos].sort((a, b) => pos(a[0]) - pos(b[0])));
 }
