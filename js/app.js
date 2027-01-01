@@ -31,7 +31,16 @@ function barra(mostrar, sub = "", principal = "", rotulo = "", habilitado = fals
 const marca = () => NEGOCIO.logo
   ? `<h1><img class="logo" src="${esc(NEGOCIO.logo)}" alt="${esc(NEGOCIO.nome)}" width="240" height="201"></h1>`
   : `<div class="mono">${esc(NEGOCIO.iniciais)}</div><h1 class="disp">${esc(NEGOCIO.nomeCurto)}</h1><div class="cap">${esc(NEGOCIO.profissao)}</div>`;
-const rodape = () => `<footer class="rodape">© ${new Date().getFullYear()} ${esc(NEGOCIO.nome)}</footer>`;
+// Mensagem de ajuda já com o que a cliente escolheu até agora
+function msgAjuda() {
+  const ana = NEGOCIO.nomeCurto.split(" ")[0];
+  const partes = [];
+  if (estado.sel.size) partes.push(nomesEscolhidos());
+  if (estado.data) partes.push(fmtDataLonga(estado.data) + (estado.hora != null ? ` às ${minToHhmm(estado.hora)}` : ""));
+  return partes.length ? `Olá, ${ana}! Preciso de ajuda para agendar: ${partes.join(", ")}.` : `Olá, ${ana}! Vim pelo site da agenda e preciso de ajuda 💕`;
+}
+const rodape = () => (NEGOCIO.whatsapp ? `<div class="ajuda-wrap"><a class="ajuda" href="${esc(linkWhats(msgAjuda()))}" target="_blank" rel="noopener">${ICONE.whatsapp}<span><b>Precisa de ajuda?</b><small>Fale com a ${esc(NEGOCIO.nomeCurto.split(" ")[0])} no WhatsApp</small></span><i>→</i></a></div>` : "")
+  + `<footer class="rodape">© ${new Date().getFullYear()} ${esc(NEGOCIO.nome)}</footer>`;
 const passos = (n) => `<div class="steps">${["Serviço", "Horário", "Dados"].map((s, i) =>
   `<span class="${i <= n ? "on" : ""}"><b>${i + 1}</b>${s}</span>${i < 2 ? "<i></i>" : ""}`).join("")}</div>`;
 const topo = (passo, titulo, voltar) => `
@@ -257,6 +266,8 @@ function telaIndisponivel() {
   $("#tentar").onclick = iniciar;
 }
 
+// atualiza a mensagem do botão de ajuda na hora do toque (horário pode ter mudado)
+document.addEventListener("click", (e) => { const a = e.target.closest?.(".ajuda"); if (a) a.href = linkWhats(msgAjuda()); }, true);
 let conversa = null;
 async function iniciar() {
   $("#tela").innerHTML = `<div class="hero">${marca()}</div><div class="wrap" style="margin-top:22px"><div class="vazio">Carregando…</div></div>`;
@@ -267,7 +278,7 @@ async function iniciar() {
       obterDados: () => estado,
       escolher: (id) => { estado.sel.add(id); estado.hora = null; telaServicos(); },
       verHorarios: () => { telaData(); rolarTopo(); },
-      whatsapp: () => linkWhats(`Olá, ${NEGOCIO.nomeCurto.split(" ")[0]}! Vim pelo site da agenda 💕`),
+      whatsapp: () => linkWhats(msgAjuda()),
     });
   } catch (e) {
     console.error(e);

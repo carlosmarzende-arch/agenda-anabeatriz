@@ -2,7 +2,7 @@
 // e leva a cliente para o agendamento normal do site.
 import { NEGOCIO } from "./config.js";
 import { brl, fmtDur, hhmmToMin, minToHhmm } from "./db.js";
-import { esc, fotoHTML, agrupar } from "./ui.js";
+import { esc, fotoHTML, agrupar, ICONE } from "./ui.js";
 
 const DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 const EMOJI = { "Cílios": "👁", "Sobrancelhas": "✨", "Lábios": "💋" };
@@ -33,6 +33,7 @@ export function criarConversa({ obterDados, escolher, verHorarios, whatsapp }) {
         <header class="conv-topo">
           <span class="conv-av"><img src="${esc(NEGOCIO.monograma)}" alt=""></span>
           <div><b>${esc(NEGOCIO.nomeCurto)}</b><small>● online · responde na hora</small></div>
+          <a class="conv-x conv-wa" id="conv-wa" href="#" target="_blank" rel="noopener" aria-label="Ajuda no WhatsApp" title="Ajuda no WhatsApp">${ICONE.whatsapp}</a>
           <button class="conv-x" id="conv-fechar" aria-label="Fechar">✕</button>
         </header>
         <div class="conv-msgs" id="conv-msgs" aria-live="polite"></div>
@@ -136,6 +137,7 @@ export function criarConversa({ obterDados, escolher, verHorarios, whatsapp }) {
   }
 
   async function abrir() {
+    $c("conv-wa").href = whatsapp();
     $c("conv").hidden = false; $c("conv-balao").hidden = true; document.body.classList.add("conv-aberta");
     if (iniciou) return rolar();
     iniciou = true; ocupado = true;
