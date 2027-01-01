@@ -77,22 +77,40 @@ async function criarSupabase() {
   const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm");
   const sb = createClient(supabaseConfig.url, supabaseConfig.chave);
   const ok = ({ data, error }) => { if (error) throw error; return data; };
+  const lerValor = async () => ok(await sb.from("config").select("valor").eq("id", 1).maybeSingle())?.valor || null;
 
   return {
-    async getConfig() {
-      const r = ok(await sb.from("config").select("valor").eq("id", 1).maybeSingle());
-      return r?.valor || PADRAO;
+    async getConfig() { return (await lerValor()) || PADRAO; },
+    async saveConfig(c) {
+      // preserva as categorias guardadas aqui (a tela de Horários não as conhece)
+      const valor = { ...c };
+      if (!("categorias" in valor)) { const atual = await lerValor(); if (atual?.categorias) valor.categorias = atual.categorias; }
+      ok(await sb.from("config").upsert({ id: 1, valor }));
     },
-    async saveConfig(c) { ok(await sb.from("config").upsert({ id: 1, valor: c })); },
-    async listServicos() { return ok(await sb.from("servicos").select("*").order("ordem")); },
+    async listServicos() {
+      const [lista, valor] = await Promise.all([
+        sb.from("servicos").select("*").order("ordem").then(ok), lerValor(),
+      ]);
+      const mapa = valor?.categorias || {};
+      return lista.map((s) => (!s.categoria && mapa[s.id] ? { ...s, categoria: mapa[s.id] } : s));
+    },
     async saveServico(s) {
       const { id, nome, descricao, preco, duracao, foto, categoria } = s;
       const dados = { nome, descricao: descricao || "", preco, duracao, foto: foto || "", categoria: categoria || "" };
-      const gravar = (d) => (id ? sb.from("servicos").update(d).eq("id", id) : sb.from("servicos").insert(d));
-      let r = await gravar(dados);
-      // banco ainda sem a coluna "categoria" (schema antigo): grava sem ela
-      if (r.error && /categoria/i.test(r.error.message)) { const { categoria: _c, ...sem } = dados; r = await gravar(sem); }
-      ok(r);
+      const gravar = (d) => (id ? sb.from("servicos").update(d).eq("id", id) : sb.from("servicos").insert(d)).select("id");
+      let r = await gravar(dados), semColuna = false;
+      // Banco sem a coluna "categoria": grava o serviço sem ela e guarda a
+      // categoria nas configurações (tabela config), que já existe.
+      if (r.error && /categoria/i.test(r.error.message)) { semColuna = true; const { categoria: _c, ...sem } = dados; r = await gravar(sem); }
+      const salvo = ok(r);
+      if (semColuna) {
+        const idFinal = id || salvo?.[0]?.id;
+        if (!idFinal) return;
+        const atual = (await lerValor()) || PADRAO;
+        const categorias = { ...(atual.categorias || {}) };
+        if (categoria) categorias[idFinal] = categoria; else delete categorias[idFinal];
+        ok(await sb.from("config").upsert({ id: 1, valor: { ...atual, categorias } }));
+      }
     },
     async deleteServico(id) { ok(await sb.from("servicos").delete().eq("id", id)); },
     async ocupados(data) {
