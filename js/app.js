@@ -1,6 +1,7 @@
 import { NEGOCIO } from "./config.js";
 import { store, DEMO, carregarConfig, gradeHorarios, minToHhmm, arred, dataISO, brl, fmtDur } from "./db.js";
 import { $, esc, ICONE, fotoHTML, agrupar } from "./ui.js";
+import { criarConversa } from "./conversa.js";
 
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const estado = { servicos: [], config: null, sel: new Set(), filtro: null, data: null, hora: null };
@@ -256,11 +257,18 @@ function telaIndisponivel() {
   $("#tentar").onclick = iniciar;
 }
 
+let conversa = null;
 async function iniciar() {
   $("#tela").innerHTML = `<div class="hero">${marca()}</div><div class="wrap" style="margin-top:22px"><div class="vazio">Carregando…</div></div>`;
   try {
     [estado.config, estado.servicos] = await comLimite(Promise.all([carregarConfig(), store.listServicos()]), 12000);
     telaServicos();
+    if (!conversa) conversa = criarConversa({
+      obterDados: () => estado,
+      escolher: (id) => { estado.sel.add(id); estado.hora = null; telaServicos(); },
+      verHorarios: () => { telaData(); rolarTopo(); },
+      whatsapp: () => linkWhats(`Olá, ${NEGOCIO.nomeCurto.split(" ")[0]}! Vim pelo site da agenda 💕`),
+    });
   } catch (e) {
     console.error(e);
     telaIndisponivel();
