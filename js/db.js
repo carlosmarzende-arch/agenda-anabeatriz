@@ -131,7 +131,7 @@ async function criarSupabase() {
     },
     async listAgenda(data) { return ok(await sb.from("agendamentos").select("*").eq("data", data).order("inicio")); },
     async cancelar(a) { ok(await sb.from("agendamentos").delete().eq("id", a.id)); },
-    // Importação do calendário (só a Ana): grava direto, com a duração do evento.
+    // Importação do calendário (só a Anna): grava direto, com a duração do evento.
     // A trava do banco continua valendo: horário sobreposto é recusado.
     async importar(a) {
       const { error } = await sb.from("agendamentos").insert({

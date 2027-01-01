@@ -207,7 +207,7 @@ async function confirmar() {
       $("#erro").textContent = "Esse horário acabou de ser reservado por outra cliente. Vamos escolher outro 💛";
       estado.hora = null; setTimeout(() => { telaData(); rolarTopo(); }, 2200);
     } else if (e.message === "limite") {
-      $("#erro").textContent = "Você já tem 3 horários marcados. Para agendar mais, fale com a Ana no WhatsApp 💛";
+      $("#erro").textContent = "Você já tem 3 horários marcados. Para agendar mais, fale com a Anna no WhatsApp 💛";
       b.disabled = false; b.textContent = "Confirmar ✓";
     } else {
       $("#erro").textContent = "Não foi possível reservar agora. Verifique sua internet e tente de novo.";
@@ -226,7 +226,7 @@ function linkGoogleAgenda(ag) {
 }
 function telaSucesso(ag) {
   barra(false);
-  const msg = `Olá, Ana! Acabei de agendar pelo site 💛\n${ag.servicos.join(" + ")}\n📅 ${maiuscula(fmtDataLonga(ag.data))} às ${minToHhmm(ag.inicio)}\n👤 ${ag.nome}`;
+  const msg = `Olá, Anna! Acabei de agendar pelo site 💛\n${ag.servicos.join(" + ")}\n📅 ${maiuscula(fmtDataLonga(ag.data))} às ${minToHhmm(ag.inicio)}\n👤 ${ag.nome}`;
   $("#tela").innerHTML = `
     <div class="wrap sucesso">
       <div class="check">✓</div>
@@ -239,10 +239,10 @@ function telaSucesso(ag) {
         <div class="linha total"><span>Valor</span><span>${brl(ag.total)}</span></div>
       </div>
       <div class="acoes">
-        <a class="btn bloco" href="${linkWhats(msg)}" target="_blank" rel="noopener">${ICONE.whatsapp.replace("<svg", '<svg width="18" height="18"')} Avisar a Ana no WhatsApp</a>
+        <a class="btn bloco" href="${linkWhats(msg)}" target="_blank" rel="noopener">${ICONE.whatsapp.replace("<svg", '<svg width="18" height="18"')} Avisar a Anna no WhatsApp</a>
         <a class="btn sec bloco" href="${linkGoogleAgenda(ag)}" target="_blank" rel="noopener">📅 Salvar na minha agenda</a>
       </div>
-      <p class="dica" style="margin-top:16px">Precisa remarcar? É só chamar a Ana no WhatsApp.</p>
+      <p class="dica" style="margin-top:16px">Precisa remarcar? É só chamar a Anna no WhatsApp.</p>
       <button class="link" id="novo" style="margin-top:6px">Fazer outro agendamento</button>
     </div>` + rodape();
   $("#novo").onclick = () => { estado.sel.clear(); estado.data = estado.hora = null; telaServicos(); rolarTopo(); };
@@ -259,8 +259,8 @@ function telaIndisponivel() {
   $("#tela").innerHTML = `<div class="hero">${marca()}</div>
     <div class="wrap" style="margin-top:22px"><div class="card" style="text-align:center">
       <p style="font-weight:500">A agenda online está temporariamente indisponível.</p>
-      <p class="dica" style="margin:6px 0 16px">Você pode agendar direto com a Ana pelo WhatsApp 💛</p>
-      ${NEGOCIO.whatsapp ? `<a class="btn bloco" href="${linkWhats("Olá, Ana! Gostaria de agendar um horário 💛")}" target="_blank" rel="noopener">${ICONE.whatsapp.replace("<svg", '<svg width="18" height="18"')} Agendar pelo WhatsApp</a>` : ""}
+      <p class="dica" style="margin:6px 0 16px">Você pode agendar direto com a Anna pelo WhatsApp 💛</p>
+      ${NEGOCIO.whatsapp ? `<a class="btn bloco" href="${linkWhats("Olá, Anna! Gostaria de agendar um horário 💛")}" target="_blank" rel="noopener">${ICONE.whatsapp.replace("<svg", '<svg width="18" height="18"')} Agendar pelo WhatsApp</a>` : ""}
       <button class="link" id="tentar" style="margin-top:8px">Tentar de novo</button>
     </div></div>` + rodape();
   $("#tentar").onclick = iniciar;

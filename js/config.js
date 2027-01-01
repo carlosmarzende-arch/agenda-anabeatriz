@@ -3,14 +3,14 @@
 // ============================================================
 
 export const NEGOCIO = {
-  nome: "Ana Beatriz Lash Designer",
-  nomeCurto: "Ana Beatriz",          // título grande do topo
+  nome: "Anna Beatriz Lash Designer",
+  nomeCurto: "Anna Beatriz",          // título grande do topo
   profissao: "Lash Designer",        // linha abaixo do nome
   iniciais: "AB",                    // usado se não houver logo
   logo: "img/logo.svg",              // logo completo (topo do site)
   monograma: "img/monograma.svg",    // só o "AB" (ícone e painel)
   frase: "Cílios e sobrancelhas com acabamento natural e delicado",
-  // WhatsApp da Ana, só números, com 55 + DDD. Ex.: 5511999998888
+  // WhatsApp da Anna, só números, com 55 + DDD. Ex.: 5511999998888
   whatsapp: "5562982160946",
   instagram: "https://instagram.com/annabeatriz.sobrancelhas",
   endereco: "",                       // opcional (aparece na confirmação)
@@ -28,7 +28,7 @@ export const supabaseConfig = {
   chave: "sb_publishable_S3vY6YcrLKOir5BO7aLfpw__kUmN6wo",
 };
 
-// Valores iniciais dos horários (a Ana altera depois no painel)
+// Valores iniciais dos horários (a Anna altera depois no painel)
 export const PADRAO = {
   passo: 30,            // de quanto em quanto tempo oferece horários (min)
   antecedenciaH: 2,     // antecedência mínima para agendar (horas)

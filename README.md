@@ -1,4 +1,4 @@
-# Agenda — Ana Beatriz Lash Designer
+# Agenda — Anna Beatriz Lash Designer
 
 Site de agendamento online (HTML/CSS/JS puro, sem build).
 
@@ -6,10 +6,10 @@ Site de agendamento online (HTML/CSS/JS puro, sem build).
 |---|---|---|
 | **GitHub** | guarda o código e cada versão | grátis |
 | **Vercel** | publica o site (link público com HTTPS) e atualiza sozinho a cada versão no GitHub | grátis (plano Hobby) |
-| **Supabase** | banco de dados (serviços, horários, agendamentos) e login da Ana | grátis (plano Free) |
+| **Supabase** | banco de dados (serviços, horários, agendamentos) e login da Anna | grátis (plano Free) |
 
 - Página das clientes: `index.html`
-- Painel da Ana: `admin.html`
+- Painel da Anna: `admin.html`
 - Banco: `supabase/schema.sql`
 - Requisitos: `docs/REQUISITOS.md`
 
@@ -25,8 +25,8 @@ Site de agendamento online (HTML/CSS/JS puro, sem build).
 ### 2. Supabase — banco de dados
 1. Em **supabase.com** → **Start your project** → entre com o GitHub.
 2. **New project** → nome `agenda-anabeatriz`, crie uma senha do banco (guarde), região **South America (São Paulo)**, plano **Free**.
-3. Menu **SQL Editor → New query**: abra `supabase/schema.sql`, **troque `EMAIL_DA_ANA@gmail.com` pelo e-mail da Ana**, cole tudo e clique **Run**. Deve aparecer “Success”.
-4. Menu **Authentication → Users → Add user → Create new user**: e-mail da Ana + senha, marque **Auto Confirm User**.
+3. Menu **SQL Editor → New query**: abra `supabase/schema.sql`, **troque `EMAIL_DA_ANA@gmail.com` pelo e-mail da Anna**, cole tudo e clique **Run**. Deve aparecer “Success”.
+4. Menu **Authentication → Users → Add user → Create new user**: e-mail da Anna + senha, marque **Auto Confirm User**.
 5. **Authentication → Sign In / Providers** (ou *Settings*): **desligue “Allow new users to sign up”** — assim ninguém mais cria conta.
 6. **Project Settings → API** (ou *Data API / API Keys*): copie a **Project URL** e a chave pública **anon** (ou **publishable**).
    ⚠️ Nunca use a chave `service_role` / `secret` no site.
@@ -49,7 +49,7 @@ Site de agendamento online (HTML/CSS/JS puro, sem build).
 5. No Supabase → **Authentication → URL Configuration** → **Site URL**: coloque o link da Vercel.
 
 ### 4. Finalizar
-1. A Ana entra em `SEU-LINK/admin.html` com o e-mail e senha do passo 2.4.
+1. A Anna entra em `SEU-LINK/admin.html` com o e-mail e senha do passo 2.4.
 2. Aba **Serviços** → cadastra procedimentos (nome, preço, duração, foto) — ou “Carregar exemplos” e edita.
 3. Aba **Horários** → expediente, folgas, antecedência.
 4. Faça um agendamento de teste no celular e cancele no painel.
@@ -62,7 +62,7 @@ Site de agendamento online (HTML/CSS/JS puro, sem build).
 2. Abra uma sessão no **Claude Code** (claude.ai/code) selecionando o repositório.
 3. Peça a mudança (“muda a cor”, “coloca o Pix na confirmação”…). O Claude altera, envia ao GitHub e a **Vercel publica sozinha** em ~1 minuto.
 
-Serviços, preços, fotos, horários e folgas **a Ana muda sozinha no painel**, sem mexer no código.
+Serviços, preços, fotos, horários e folgas **a Anna muda sozinha no painel**, sem mexer no código.
 
 ## Manter o Supabase ativo
 O plano grátis pausa o projeto após **7 dias sem nenhum acesso**. O arquivo `.github/workflows/manter-supabase-ativo.yml` faz uma consulta automática toda segunda e quinta para evitar isso (roda no GitHub, grátis). Se mesmo assim pausar, é só entrar no painel do Supabase e clicar **Restore** — nada é perdido.
@@ -77,4 +77,4 @@ Abra `http://localhost:8000` e `http://localhost:8000/admin.html`.
 ## Segurança (resumo)
 - Clientes só leem serviços/configuração e veem horários **ocupados** (sem nome/telefone).
 - Agendamento passa por uma função do banco que **recalcula duração e valor** e **recusa sobreposição** de horários.
-- Dados das clientes: só a Ana (e-mail definido em `schema.sql`) lê, edita e cancela.
+- Dados das clientes: só a Anna (e-mail definido em `schema.sql`) lê, edita e cancela.
