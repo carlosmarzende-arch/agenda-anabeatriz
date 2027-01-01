@@ -1,6 +1,7 @@
 import { NEGOCIO } from "./config.js";
 import { store, DEMO, carregarConfig, hhmmToMin, minToHhmm, arred, dataISO, brl, fmtDur, semearExemplos } from "./db.js";
 import { $, esc, fotoHTML, agrupar, categoriaDe } from "./ui.js";
+import { lerICS, reconhecerServicos } from "./ics.js";
 
 const NOMES_DIA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 const S = { aba: "agenda", data: dataISO(new Date()), config: null, servicos: [] };
@@ -78,7 +79,9 @@ async function abaAgenda() {
         <input type="date" id="pular" value="${S.data}" aria-label="Escolher data"></div>
       <button class="circulo" id="prox" aria-label="Próximo dia">›</button></div>
     <div id="lista"><div class="vazio">Carregando…</div></div>
-    ${S.data !== dataISO(new Date()) ? `<div style="text-align:center;margin-top:14px"><button class="link" id="hoje">Voltar para hoje</button></div>` : ""}`;
+    ${S.data !== dataISO(new Date()) ? `<div style="text-align:center;margin-top:14px"><button class="link" id="hoje">Voltar para hoje</button></div>` : ""}
+    <button class="btn sec bloco" id="importar" style="margin-top:22px">📥 Importar do calendário do iPhone</button>`;
+  $("#importar").onclick = dialogoImportar;
   $("#ant").onclick = () => { S.data = somaDias(S.data, -1); abaAgenda(); };
   $("#prox").onclick = () => { S.data = somaDias(S.data, 1); abaAgenda(); };
   $("#hoje")?.addEventListener("click", () => { S.data = dataISO(new Date()); abaAgenda(); });
@@ -113,7 +116,7 @@ async function abaAgenda() {
     ? `<div class="h">${minToHhmm(it.ini)}</div><div class="livre"><span>Livre · ${minToHhmm(it.ini)} – ${minToHhmm(it.fim)}</span><button data-novo="${i}">+ Agendar</button></div>`
     : `<div class="h">${minToHhmm(it.ini)}</div><div class="ap"><b>${esc(it.a.nome)}</b>
         <small>${it.a.servicos.map(esc).join(" + ")} · ${brl(it.a.total)}</small>
-        <small>${minToHhmm(it.a.inicio)} – ${minToHhmm(it.a.fim)}${it.a.origem === "manual" ? " · lançado por você" : ""}</small>
+        <small>${minToHhmm(it.a.inicio)} – ${minToHhmm(it.a.fim)}${it.a.origem === "manual" ? " · lançado por você" : it.a.origem === "importado" ? " · importado do calendário" : ""}</small>
         ${it.a.obs ? `<small>“${esc(it.a.obs)}”</small>` : ""}
         <div class="acts">${whatsCliente(it.a.fone) ? `<a href="${whatsCliente(it.a.fone)}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
           <button class="canc" data-canc="${i}">Cancelar</button></div></div>`).join("") + `</div>`;
@@ -161,6 +164,100 @@ function dialogoManual(ini, fim) {
         total: Number(f.querySelector("#mv").value || 0), nome, fone: f.querySelector("#mf").value.trim() || "-", obs: "", origem: "manual" });
       f.remove(); abaAgenda();
     } catch (e) { f.querySelector("#me").textContent = e.message === "ocupado" ? "Esse intervalo já está ocupado (a duração não cabe)." : "Erro ao salvar."; }
+  };
+}
+
+/* ------------------------------ Importar calendário (.ics) ------------------------------ */
+const FONE_RE = /(\+?55[\s-]?)?\(?\d{2}\)?[\s-]?9?\d{4}[\s-]?\d{4}/;
+function montarImportacao(ev) {
+  const servs = reconhecerServicos(ev.titulo, S.servicos);
+  let nome = ev.titulo;
+  for (const sv of servs) nome = nome.replace(new RegExp(sv.nome.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), "");
+  const fone = ((ev.titulo + " " + ev.notas).match(FONE_RE) || [""])[0];
+  if (fone) nome = nome.replace(fone, "");
+  // limpa sobras entre/ao redor dos serviços removidos: " e ", " com ", " + ", " - "...
+  nome = nome.replace(/\s+(e|com|\+|&)(?=\s|$)/gi, " ").replace(/\s{2,}/g, " ")
+    .replace(/^[\s\-–—|/+:,.]+|[\s\-–—|/+:,.(]+$/g, "").trim() || ev.titulo;
+  return {
+    ...ev, nome: nome.slice(0, 80),
+    fone: fone ? fone.replace(/[^\d+]/g, "").slice(0, 20) : "-",
+    servicos: servs.length ? servs.map((x) => x.nome) : ["Importado do calendário"],
+    total: servs.reduce((t, x) => t + Number(x.preco), 0),
+    obs: ev.notas.slice(0, 300),
+  };
+}
+const fmtDiaCurto = (iso) => isoParaData(iso).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", "");
+
+function dialogoImportar() {
+  const f = abrirDialogo(`<h3>Importar do iPhone</h3>
+    <p class="dica">Escolha o arquivo <b>.ics</b> exportado do calendário. Você revisa a lista antes de importar.</p>
+    <details class="card" style="margin-top:12px;font-size:13.5px"><summary style="cursor:pointer;font-weight:500">Como exportar o calendário do iPhone?</summary>
+      <ol style="padding-left:18px;margin-top:8px;line-height:1.6">
+        <li>No computador, entre em <b>icloud.com</b> → <b>Calendário</b>.</li>
+        <li>Ao lado do calendário dos atendimentos, toque no ícone de <b>compartilhar</b> → marque <b>Calendário público</b> → <b>Copiar link</b>.</li>
+        <li>Cole o link na barra do navegador, troque <b>webcal://</b> por <b>https://</b> e aperte Enter: o arquivo <b>.ics</b> é baixado.</li>
+        <li>Volte ao iCloud e <b>desmarque “Calendário público”</b>.</li>
+      </ol></details>
+    <label class="opcao" style="border:0;margin-top:6px"><input type="checkbox" id="ip"> Incluir também horários passados (histórico)</label>
+    <label class="btn bloco" for="if" style="cursor:pointer;margin-top:10px">📄 Escolher arquivo .ics</label>
+    <input type="file" id="if" accept=".ics,text/calendar" hidden>
+    <div class="msg-erro" id="ie"></div>
+    <div class="rodape-d"><button class="btn sec" id="ic">Fechar</button></div>`);
+  const q = (x) => f.querySelector(x);
+  q("#ic").onclick = () => f.remove();
+  q("#if").onchange = async (e) => {
+    const arq = e.target.files[0]; if (!arq) return;
+    let r;
+    try { r = lerICS(await arq.text()); } catch (err) { console.error(err); q("#ie").textContent = "Não consegui ler esse arquivo. Confira se é um .ics."; return; }
+    const hoje = dataISO(new Date());
+    const lista = r.eventos.filter((ev) => q("#ip").checked || ev.data >= hoje).map(montarImportacao);
+    if (!lista.length) { q("#ie").textContent = r.eventos.length ? "Nenhum horário futuro no arquivo. Marque “incluir passados” se quiser o histórico." : "Nenhum horário encontrado nesse arquivo."; return; }
+    f.remove(); revisarImportacao(lista, r);
+  };
+}
+
+function revisarImportacao(lista, r) {
+  const ig = r.ignorados, avisos = [];
+  if (ig.diaInteiro) avisos.push(`${ig.diaInteiro} de dia inteiro`);
+  if (ig.repetidos) avisos.push(`${ig.repetidos} repetitivos`);
+  if (ig.cancelados) avisos.push(`${ig.cancelados} cancelados`);
+  if (ig.variosDias + ig.invalidos) avisos.push(`${ig.variosDias + ig.invalidos} em formato não suportado`);
+  const f = abrirDialogo(`<h3>Revisar (${lista.length})</h3>
+    <p class="dica">Confira os nomes (dá para corrigir aqui) e desmarque o que não for atendimento.${avisos.length ? `<br>Ignorados: ${avisos.join(", ")}.` : ""}</p>
+    <div style="margin-top:10px">${lista.map((ev, i) => `
+      <div class="opcao" style="align-items:flex-start">
+        <input type="checkbox" data-i="${i}" checked style="margin-top:12px">
+        <div style="flex:1;min-width:0">
+          <div class="dica" style="margin:0 0 4px">${fmtDiaCurto(ev.data)} · ${minToHhmm(ev.inicio)}–${minToHhmm(ev.fim)}</div>
+          <input type="text" data-n="${i}" value="${esc(ev.nome)}" maxlength="80" style="padding:9px 11px">
+          <div class="dica" style="margin-top:4px">${esc(ev.servicos.join(" + "))}${ev.total ? " · " + brl(ev.total) : ""}${ev.fone !== "-" ? " · 📱 " + esc(ev.fone) : ""}</div>
+        </div></div>`).join("")}</div>
+    <div class="msg-erro" id="re"></div>
+    <div class="rodape-d"><button class="btn sec" id="rc">Cancelar</button><button class="btn" id="ri">Importar ${lista.length}</button></div>`);
+  const q = (x) => f.querySelector(x);
+  const marcados = () => [...f.querySelectorAll("[data-i]")].filter((c) => c.checked).map((c) => Number(c.dataset.i));
+  f.querySelectorAll("[data-i]").forEach((c) => c.onchange = () => { q("#ri").textContent = `Importar ${marcados().length}`; q("#ri").disabled = !marcados().length; });
+  q("#rc").onclick = () => f.remove();
+  q("#ri").onclick = async () => {
+    const idx = marcados(); if (!idx.length) return;
+    q("#ri").disabled = true; q("#rc").disabled = true;
+    const res = { ok: 0, conflito: [], erro: [] };
+    for (const [k, i] of idx.entries()) {
+      const ev = { ...lista[i], nome: (f.querySelector(`[data-n="${i}"]`).value.trim() || lista[i].titulo).slice(0, 80) };
+      q("#ri").textContent = `Importando ${k + 1} de ${idx.length}…`;
+      try { await store.importar(ev); res.ok++; }
+      catch (e) { (e.message === "ocupado" ? res.conflito : res.erro).push(`${fmtDiaCurto(ev.data)} ${minToHhmm(ev.inicio)} · ${ev.nome}`); if (e.message !== "ocupado") console.error(e); }
+    }
+    f.remove();
+    const fim = abrirDialogo(`<h3>Importação concluída</h3>
+      <div class="card" style="margin-top:12px">
+        <div class="linha"><span>✓ Importados</span><b>${res.ok}</b></div>
+        ${res.conflito.length ? `<div class="linha"><span>Já existiam / horário ocupado</span><b>${res.conflito.length}</b></div>` : ""}
+        ${res.erro.length ? `<div class="linha" style="color:var(--erro)"><span>Com erro</span><b>${res.erro.length}</b></div>` : ""}
+      </div>
+      ${res.conflito.length || res.erro.length ? `<p class="dica" style="margin-top:10px">Não importados:<br>${[...res.conflito, ...res.erro].map(esc).join("<br>")}</p>` : ""}
+      <div class="rodape-d"><button class="btn" id="fo">Ver agenda</button></div>`);
+    fim.querySelector("#fo").onclick = () => { fim.remove(); abaAgenda(); };
   };
 }
 

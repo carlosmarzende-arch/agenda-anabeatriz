@@ -63,6 +63,11 @@ const demo = {
   },
   async listAgenda(data) { return L.get("ags", []).filter((a) => a.data === data).sort((a, b) => a.inicio - b.inicio); },
   async cancelar(a) { L.set("ags", L.get("ags", []).filter((x) => x.id !== a.id)); },
+  async importar(a) {
+    const ags = L.get("ags", []);
+    if (ags.some((x) => x.data === a.data && x.inicio < a.fim && a.inicio < x.fim)) throw new Error("ocupado");
+    ags.push({ ...a, id: uid(), criadoEm: Date.now() }); L.set("ags", ags);
+  },
   async login() { return true; }, async logout() {}, async souAdmin() { return true; },
   onAuth(cb) { cb({ email: "demo" }); },
 };
@@ -108,6 +113,15 @@ async function criarSupabase() {
     },
     async listAgenda(data) { return ok(await sb.from("agendamentos").select("*").eq("data", data).order("inicio")); },
     async cancelar(a) { ok(await sb.from("agendamentos").delete().eq("id", a.id)); },
+    // Importação do calendário (só a Ana): grava direto, com a duração do evento.
+    // A trava do banco continua valendo: horário sobreposto é recusado.
+    async importar(a) {
+      const { error } = await sb.from("agendamentos").insert({
+        data: a.data, inicio: a.inicio, fim: a.fim, duracao: a.duracao, servicos: a.servicos,
+        total: a.total, nome: a.nome, fone: a.fone, obs: a.obs, origem: "importado",
+      });
+      if (error) throw new Error(/sem_conflito|exclusion|23P01/i.test(error.message + error.code) ? "ocupado" : error.message);
+    },
     async login(email, senha) { ok(await sb.auth.signInWithPassword({ email, password: senha })); },
     async logout() { await sb.auth.signOut(); },
     async souAdmin() { return ok(await sb.rpc("sou_admin")) === true; },

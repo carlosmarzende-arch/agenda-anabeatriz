@@ -178,7 +178,7 @@ textarea{resize:vertical}
 .dialog .rodape-d{display:flex;gap:8px;justify-content:flex-end;margin-top:20px}
 .preview-foto{width:100%;height:160px;border-radius:14px;background:var(--soft) center/cover;margin-top:8px}
 .opcao{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
-.opcao input{width:18px;height:18px;accent-color:var(--accent)}
+.opcao input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--accent)}
 .opcao small{margin-left:auto;color:var(--muted)}
 .salvo{color:var(--ok);text-align:center;font-size:13px;margin-top:10px;min-height:18px}
 
